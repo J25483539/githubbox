@@ -11,11 +11,21 @@ struct GameEngine {
     static let netSkillCost = 100
     static let netSkillMaxTargets = 3
 
+    // Endless tide tuning
+    static let endlessMaxTime: TimeInterval = 60
+    static let endlessCorrectTimeGain: TimeInterval = 2.5
+    static let endlessZoneTimeGain: TimeInterval = 5
+    static let endlessShipTimePerItem: TimeInterval = 0.5
+    static let endlessShipTimePerFullBin: TimeInterval = 1
+    static let endlessBaseWave = 3
+    static let endlessMaxWave = 6
+    static let endlessMaxCreatures = 3
+
     let level: LevelDef
     private(set) var items: [TrashItem]
     private(set) var creatures: [CreatureSpot]
     private(set) var bins: [BinKind: [UUID]]
-    let totalItems: Int
+    private(set) var totalItems: Int
     let binCapacity: Int
 
     private(set) var score = 0
@@ -33,7 +43,9 @@ struct GameEngine {
     private(set) var itemsSorted = 0
     private(set) var creaturesHarmed = 0
     private(set) var correctDrops = 0
+    private(set) var waves = 0
     private var zoneCleared: Set<Int> = []
+    private var rng: SeededRNG
 
     var multiplier: Int {
         if combo >= 9 { return 3 }
@@ -42,6 +54,7 @@ struct GameEngine {
     }
 
     var isPurifying: Bool { purificationTimer > 0 }
+    var isEndless: Bool { level.mode == .endless }
     var remainingItems: Int { items.count }
 
     var canUseNet: Bool {
@@ -56,6 +69,7 @@ struct GameEngine {
         self.timeLeft = level.duration
         self.shipTimer = level.shipInterval
         self.binCapacity = max(1, level.binCapacity)
+        self.rng = SeededRNG(seed: LevelFactory.seed(for: level) ^ 0x5EED_E11D_E55E_0001)
         var initialBins: [BinKind: [UUID]] = [:]
         for kind in BinKind.allCases {
             initialBins[kind] = []
@@ -104,19 +118,28 @@ struct GameEngine {
             let energyGain = isPurifying ? 12 : 6
             energy = min(100, energy + energyGain)
         }
+        if isEndless {
+            gainEndlessTime(GameEngine.endlessCorrectTimeGain)
+        }
         itemsSorted += 1
         correctDrops += 1
 
         var events: [GameEvent] = [.correct(itemID: itemID, bin: bin, gain: gained, combo: combo, multiplier: multiplier)]
         let zone = item.zone
-        if !zoneCleared.contains(zone) && !items.contains(where: { $0.zone == zone }) {
-            zoneCleared.insert(zone)
+        if !items.contains(where: { $0.zone == zone }) && (isEndless || !zoneCleared.contains(zone)) {
+            if !isEndless {
+                zoneCleared.insert(zone)
+            }
             score += GameEngine.zoneBonusScore
             if allowEnergyGain {
                 energy = min(100, energy + GameEngine.zoneBonusEnergy)
             }
             purificationTimer = GameEngine.purificationDuration
             events.append(.zoneCleared(zone: zone, bonus: GameEngine.zoneBonusScore))
+            if isEndless {
+                gainEndlessTime(GameEngine.endlessZoneTimeGain)
+                spawnWave(into: zone)
+            }
         }
         if items.isEmpty {
             finishWon()
@@ -221,7 +244,34 @@ struct GameEngine {
         if energyGain > 0 {
             energy = min(100, energy + energyGain)
         }
+        if isEndless && shipped > 0 {
+            gainEndlessTime(
+                Double(shipped) * GameEngine.endlessShipTimePerItem
+                    + Double(fullBins) * GameEngine.endlessShipTimePerFullBin
+            )
+        }
         return [.shipArrived(itemsShipped: shipped, bonus: bonus, fullBins: fullBins)]
+    }
+
+    private mutating func gainEndlessTime(_ seconds: TimeInterval) {
+        timeLeft = min(GameEngine.endlessMaxTime, timeLeft + seconds)
+    }
+
+    /// Refills a just-purified zone with a fresh wave; the tide grows denser and eventually brings a new creature.
+    private mutating func spawnWave(into zone: Int) {
+        waves += 1
+        let count = min(GameEngine.endlessBaseWave + waves / 2, GameEngine.endlessMaxWave)
+        let kinds = level.kinds.isEmpty ? TrashKind.allCases : level.kinds
+        for _ in 0..<count {
+            let kind = kinds[Int(rng.next() % UInt64(kinds.count))]
+            items.append(TrashItem(id: UUID(), kind: kind, zone: zone))
+            totalItems += 1
+        }
+        if waves % 2 == 0 && creatures.count < GameEngine.endlessMaxCreatures {
+            let pool = CreatureKind.draggablePool
+            let kind = pool[Int(rng.next() % UInt64(pool.count))]
+            creatures.append(CreatureSpot(id: UUID(), kind: kind, zone: zone))
+        }
     }
 
     // MARK: - Result
@@ -284,6 +334,8 @@ struct GameEngine {
             return timeLeft >= level.duration * 0.25
         case .ecoNoHarm:
             return eco == 100
+        case .endless:
+            return false
         }
     }
 

@@ -19,6 +19,29 @@ enum PurchaseOutcome: Equatable {
     case failed(String)
 }
 
+/// Pure entitlement rules shared by StoreManager and unit tests.
+enum StoreRules {
+    /// Only non-consumable products grant lasting ownership; tips never unlock content.
+    static let entitlementIDs: Set<String> = [StoreProductID.fullUnlock, StoreProductID.skinBundle]
+
+    static func isEntitlement(_ productID: String) -> Bool {
+        entitlementIDs.contains(productID)
+    }
+
+    static func fullUnlocked(purchasedIDs: Set<String>) -> Bool {
+        purchasedIDs.contains(StoreProductID.fullUnlock)
+    }
+
+    static func skinsUnlocked(purchasedIDs: Set<String>) -> Bool {
+        purchasedIDs.contains(StoreProductID.skinBundle) || fullUnlocked(purchasedIDs: purchasedIDs)
+    }
+
+    // Mainland China storefront hides IAP (game license requirement).
+    static func iapAvailable(storefrontCountry: String) -> Bool {
+        storefrontCountry != "CHN"
+    }
+}
+
 final class StoreManager: ObservableObject {
     @Published private(set) var products: [Product] = []
     @Published private(set) var purchasedIDs: Set<String> = []
@@ -29,16 +52,16 @@ final class StoreManager: ObservableObject {
     private var updatesTask: Task<Void, Never>?
 
     var fullUnlocked: Bool {
-        purchasedIDs.contains(StoreProductID.fullUnlock)
+        StoreRules.fullUnlocked(purchasedIDs: purchasedIDs)
     }
 
     var skinsUnlocked: Bool {
-        purchasedIDs.contains(StoreProductID.skinBundle) || fullUnlocked
+        StoreRules.skinsUnlocked(purchasedIDs: purchasedIDs)
     }
 
-    // Mainland China storefront hides IAP (game license requirement); reads real storefront, never hardcoded prices.
+    // Reads the real storefront, never hardcoded prices.
     var iapAvailable: Bool {
-        storefrontCountry != "CHN"
+        StoreRules.iapAvailable(storefrontCountry: storefrontCountry)
     }
 
     func product(id: String) -> Product? {
@@ -84,7 +107,9 @@ final class StoreManager: ObservableObject {
     func refreshEntitlements() async {
         var active: Set<String> = []
         for await result in Transaction.currentEntitlements {
-            if case .verified(let transaction) = result, transaction.revocationDate == nil {
+            if case .verified(let transaction) = result,
+               transaction.revocationDate == nil,
+               StoreRules.isEntitlement(transaction.productID) {
                 active.insert(transaction.productID)
             }
         }

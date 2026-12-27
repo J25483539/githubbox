@@ -6,9 +6,28 @@ final class SaveStore: ObservableObject {
         var bestStars: [String: Int] = [:]
         var coins: Int = 0
         var rescuedCreatures: [String] = []
-        var ownedSkins: [String] = []
         var muted: Bool = false
         var hintsSeen: [String] = []
+        var selectedSkin: String = SkinCatalog.classicID
+        var endlessBestScore: Int = 0
+
+        init() {}
+
+        private enum CodingKeys: String, CodingKey {
+            case bestStars, coins, rescuedCreatures, muted, hintsSeen, selectedSkin, endlessBestScore
+        }
+
+        // Fields added after v1 (selectedSkin, endlessBestScore) use decodeIfPresent so older saves upgrade without losing progress.
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            bestStars = try container.decodeIfPresent([String: Int].self, forKey: .bestStars) ?? [:]
+            coins = try container.decodeIfPresent(Int.self, forKey: .coins) ?? 0
+            rescuedCreatures = try container.decodeIfPresent([String].self, forKey: .rescuedCreatures) ?? []
+            muted = try container.decodeIfPresent(Bool.self, forKey: .muted) ?? false
+            hintsSeen = try container.decodeIfPresent([String].self, forKey: .hintsSeen) ?? []
+            selectedSkin = try container.decodeIfPresent(String.self, forKey: .selectedSkin) ?? SkinCatalog.classicID
+            endlessBestScore = try container.decodeIfPresent(Int.self, forKey: .endlessBestScore) ?? 0
+        }
     }
 
     static let storageKey = "otterly.save.v1"
@@ -75,6 +94,38 @@ final class SaveStore: ObservableObject {
         }
         persist()
         return coinsEarned
+    }
+
+    // MARK: - Skins & endless
+
+    func canEquip(_ skin: OtterSkin, skinsUnlocked: Bool) -> Bool {
+        skin.isFree || skinsUnlocked
+    }
+
+    /// The skin to draw right now; falls back to the classic look if a premium skin was selected but the entitlement is gone.
+    func equippedSkin(skinsUnlocked: Bool) -> OtterSkin {
+        let skin = SkinCatalog.skin(id: data.selectedSkin)
+        return canEquip(skin, skinsUnlocked: skinsUnlocked) ? skin : .classic
+    }
+
+    @discardableResult
+    func equip(skinID: String, skinsUnlocked: Bool) -> Bool {
+        let skin = SkinCatalog.skin(id: skinID)
+        guard canEquip(skin, skinsUnlocked: skinsUnlocked) else { return false }
+        if data.selectedSkin != skin.id {
+            data.selectedSkin = skin.id
+            persist()
+        }
+        return true
+    }
+
+    /// Stores a new endless best score. Returns true when the run beat the previous record.
+    @discardableResult
+    func recordEndless(score: Int) -> Bool {
+        guard score > data.endlessBestScore else { return false }
+        data.endlessBestScore = score
+        persist()
+        return true
     }
 
     func setMuted(_ muted: Bool) {

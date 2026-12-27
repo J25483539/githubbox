@@ -52,13 +52,20 @@ struct RootView: View {
         _router = StateObject(wrappedValue: Router(path: RootView.autostartPath()))
     }
 
-    /// Debug-only: launch with `-otterlyAutostartLevel L-1-1` (used by CI) to open a level as the initial route.
+    /// Debug-only launch hooks used by CI: `-otterlyAutostartLevel L-1-1` (or `L-ENDLESS`) opens a level,
+    /// `-otterlyAutostartRoute shop|map|codex` opens a screen, as the initial route.
     /// The path must be set before the first render; mutating it from onAppear stalls the launch screen.
     private static func autostartPath() -> [GameRoute] {
         #if DEBUG
         if let id = UserDefaults.standard.string(forKey: "otterlyAutostartLevel"),
            let level = LevelCatalog.level(id: id) {
             return [.level(level)]
+        }
+        switch UserDefaults.standard.string(forKey: "otterlyAutostartRoute") {
+        case "shop": return [.shop]
+        case "map": return [.map]
+        case "codex": return [.codex]
+        default: break
         }
         #endif
         return []

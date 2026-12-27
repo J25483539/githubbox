@@ -87,14 +87,21 @@ jobs:
             xcrun simctl io "$UDID" screenshot screenshots/home.png || true
             xcrun simctl terminate "$UDID" com.otterlyclean.app || true
             sleep 1
-            # Debug-only launch argument opens a level directly; one launch per area backdrops (L-<area>-1)
-            for LEVEL in L-1-1 L-2-1 L-3-1 L-4-1; do
+            # Debug-only launch argument opens a level directly; one launch per area backdrops (L-<area>-1) plus endless mode
+            for LEVEL in L-1-1 L-2-1 L-3-1 L-4-1 L-ENDLESS; do
               xcrun simctl terminate "$UDID" com.otterlyclean.app || true
               sleep 1
               xcrun simctl launch "$UDID" com.otterlyclean.app -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -otterlyAutostartLevel "$LEVEL" || true
               sleep 9
               xcrun simctl io "$UDID" screenshot "screenshots/gameplay-$LEVEL.png" || true
             done
+            # Boutique screen via the debug-only autostart route. simctl launch does not apply the StoreKit config, so
+            # product cards show the layout while prices stay "unavailable" here; real prices load in Xcode/TestFlight.
+            xcrun simctl terminate "$UDID" com.otterlyclean.app || true
+            sleep 1
+            xcrun simctl launch "$UDID" com.otterlyclean.app -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -otterlyAutostartRoute shop || true
+            sleep 8
+            xcrun simctl io "$UDID" screenshot "screenshots/shop.png" || true
             xcrun simctl spawn "$UDID" log show --last 60s --style compact --predicate 'process == "OtterlyClean"' > app.log 2>&1 || true
           else
             echo "App bundle not found at $APP"

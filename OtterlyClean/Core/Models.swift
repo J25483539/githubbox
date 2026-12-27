@@ -63,7 +63,7 @@ enum TrashKind: String, CaseIterable, Codable, Hashable {
 }
 
 enum LevelMode: String, CaseIterable, Codable, Hashable {
-    case timed, rescue, coral, ecoNoHarm
+    case timed, rescue, coral, ecoNoHarm, endless
 
     var shortNameZH: String {
         switch self {
@@ -71,6 +71,7 @@ enum LevelMode: String, CaseIterable, Codable, Hashable {
         case .rescue: return "营救海龟"
         case .coral: return "珊瑚复苏"
         case .ecoNoHarm: return "生态无伤"
+        case .endless: return "无尽潮汐"
         }
     }
 
@@ -80,6 +81,7 @@ enum LevelMode: String, CaseIterable, Codable, Hashable {
         case .rescue: return "Turtle Rescue"
         case .coral: return "Coral Revival"
         case .ecoNoHarm: return "Eco Perfect"
+        case .endless: return "Endless Tide"
         }
     }
 
@@ -91,6 +93,7 @@ enum LevelMode: String, CaseIterable, Codable, Hashable {
         case .rescue: return "lifepreserver.fill"
         case .coral: return "leaf.fill"
         case .ecoNoHarm: return "checkmark.seal.fill"
+        case .endless: return "infinity"
         }
     }
 
@@ -100,6 +103,7 @@ enum LevelMode: String, CaseIterable, Codable, Hashable {
         case .rescue: return "连击达到 9 次以上，海龟就能顺利回家。"
         case .coral: return "至少保留四分之一的时间，珊瑚才来得及复苏。"
         case .ecoNoHarm: return "全程不误伤任何小生物，才能点亮三星。"
+        case .endless: return "潮水会不停送来新的垃圾，每次放对都能补充潮汐时间，看你能坚持多久、拿到多少分。"
         }
     }
 
@@ -109,6 +113,7 @@ enum LevelMode: String, CaseIterable, Codable, Hashable {
         case .rescue: return "Reach a 9x combo to guide the turtle home."
         case .coral: return "Keep at least a quarter of the clock for the coral to recover."
         case .ecoNoHarm: return "Do not harm any creature to earn three stars."
+        case .endless: return "The tide keeps bringing new trash. Every correct sort adds tide time — see how long you last and how high you score."
         }
     }
 
@@ -221,8 +226,9 @@ struct LevelDef: Identifiable, Hashable {
     let kinds: [TrashKind]
     let isChallenge: Bool
 
-    var displayIndex: String { "\(areaIndex + 1)-\(indexInArea)" }
-    var isFree: Bool { areaIndex == 0 }
+    var displayIndex: String { isEndless ? "∞" : "\(areaIndex + 1)-\(indexInArea)" }
+    var isEndless: Bool { mode == .endless }
+    var isFree: Bool { areaIndex == 0 && !isEndless }
 }
 
 enum GamePhase: Equatable {
@@ -297,6 +303,12 @@ struct GameSnapshot: Equatable {
     var remainingSeconds: Int { max(0, (timeTenths + 9) / 10) }
 
     var shipSeconds: Int { max(0, (shipTenths + 9) / 10) }
+
+    var sortedCount: Int { max(0, totalItems - itemsLeft) }
+
+    var tideFill: Double {
+        min(1, max(0, Double(timeTenths) / (GameEngine.endlessMaxTime * 10)))
+    }
 }
 
 struct SeaArea: Identifiable, Hashable {

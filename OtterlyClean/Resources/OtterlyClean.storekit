@@ -10,12 +10,12 @@
       "internalID" : "OC-FULL-0001",
       "localizations" : [
         {
-          "description" : "解锁全部 4 章海域与无尽模式，一次购买永久拥有。",
+          "description" : "解锁全部 4 章海域、无尽模式与全部阿拾造型，一次购买永久拥有。",
           "displayName" : "拾光海獭 完整版",
           "locale" : "zh_CN"
         },
         {
-          "description" : "Unlock all 4 sea areas and endless mode. One-time purchase.",
+          "description" : "Unlock all 4 sea areas, endless mode and every otter look. One-time purchase.",
           "displayName" : "Otterly Clean Full Version",
           "locale" : "en_US"
         }
@@ -30,12 +30,12 @@
       "internalID" : "OC-SKIN-0001",
       "localizations" : [
         {
-          "description" : "给阿拾换上小围巾、贝壳吊坠等新造型。",
+          "description" : "解锁小红围巾、贝壳吊坠与雪团毛色三款新造型。",
           "displayName" : "外观皮肤包",
           "locale" : "zh_CN"
         },
         {
-          "description" : "New looks for Otter: scarf, shell pendant and more.",
+          "description" : "Three new looks for Otter: Cozy Scarf, Shell Pendant and Snow Coat.",
           "displayName" : "Otter Skin Bundle",
           "locale" : "en_US"
         }

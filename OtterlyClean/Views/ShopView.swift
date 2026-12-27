@@ -3,8 +3,13 @@ import StoreKit
 
 struct ShopView: View {
     @EnvironmentObject private var router: Router
+    @EnvironmentObject private var save: SaveStore
     @EnvironmentObject private var store: StoreManager
     @State private var purchasingID: String?
+
+    private var equippedSkin: OtterSkin {
+        save.equippedSkin(skinsUnlocked: store.skinsUnlocked)
+    }
 
     var body: some View {
         ZStack {
@@ -26,10 +31,12 @@ struct ShopView: View {
                             .padding(.horizontal, 8)
                         }
 
+                        looksCard
+
                         productCard(
                             id: StoreProductID.fullUnlock,
                             title: L10n.t("完整版", "Full Version"),
-                            subtitle: L10n.t("解锁全部 4 章海域与无尽模式，一次购买永久拥有。", "Unlock all 4 areas and endless mode. One-time purchase."),
+                            subtitle: L10n.t("解锁全部 4 章海域、无尽模式与全部阿拾造型，一次购买永久拥有。", "Unlock all 4 areas, endless mode and every otter look. One-time purchase."),
                             icon: "sparkles",
                             owned: store.fullUnlocked
                         )
@@ -37,9 +44,9 @@ struct ShopView: View {
                         productCard(
                             id: StoreProductID.skinBundle,
                             title: L10n.t("外观皮肤包", "Skin Bundle"),
-                            subtitle: L10n.t("给阿拾换上小围巾、贝壳吊坠等新造型。", "New looks for Otter: scarf, shell pendant and more."),
+                            subtitle: L10n.t("解锁小红围巾、贝壳吊坠与雪团毛色三款新造型。", "Unlock three new looks: Cozy Scarf, Shell Pendant and Snow Coat."),
                             icon: "paintpalette.fill",
-                            owned: store.purchasedIDs.contains(StoreProductID.skinBundle)
+                            owned: store.skinsUnlocked
                         )
 
                         VStack(alignment: .leading, spacing: 10) {
@@ -96,6 +103,127 @@ struct ShopView: View {
             }
         )
     }
+
+    // MARK: - Otter looks
+
+    private var looksCard: some View {
+        let equipped = equippedSkin
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(L10n.t("阿拾的造型", "Otter Looks"))
+                .font(.system(size: 17, weight: .heavy, design: .rounded))
+                .foregroundStyle(Palette.navy)
+            HStack(spacing: 12) {
+                OtterMascotView(skin: equipped)
+                    .frame(width: 92, height: 112)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(LinearGradient(
+                                colors: [Palette.seaHi.opacity(0.3), Palette.seaTop.opacity(0.12)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ))
+                    )
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(equipped.name)
+                        .font(.system(size: 16, weight: .heavy, design: .rounded))
+                        .foregroundStyle(Palette.navy)
+                    Text(equipped.tagline)
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Palette.navySoft)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(skinsHint)
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(store.skinsUnlocked ? Palette.limeDeep : Palette.seaTop)
+                        .padding(.top, 2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                ForEach(SkinCatalog.all) { skin in
+                    skinTile(skin)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: 14, corner: 20)
+    }
+
+    private var skinsHint: String {
+        if store.skinsUnlocked {
+            return L10n.t("已解锁全部造型，点选即可换上。", "All looks unlocked — tap to wear.")
+        }
+        if store.iapAvailable {
+            return L10n.t("购买皮肤包或完整版即可解锁全部造型。", "Get the Skin Bundle or Full Version to unlock every look.")
+        }
+        return L10n.t("更多造型将随皮肤包开放。", "More looks arrive with the Skin Bundle.")
+    }
+
+    private func skinTile(_ skin: OtterSkin) -> some View {
+        let equipped = equippedSkin
+        let owned = save.canEquip(skin, skinsUnlocked: store.skinsUnlocked)
+        let isEquipped = equipped.id == skin.id
+        return Button {
+            withAnimation(.easeInOut(duration: 0.15)) {
+                _ = save.equip(skinID: skin.id, skinsUnlocked: store.skinsUnlocked)
+            }
+        } label: {
+            VStack(spacing: 4) {
+                ZStack(alignment: .topTrailing) {
+                    OtterMascotView(skin: skin)
+                        .frame(width: 54, height: 66)
+                        .opacity(owned ? 1 : 0.45)
+                    if !owned {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(Palette.cream)
+                            .frame(width: 18, height: 18)
+                            .background(Circle().fill(Palette.navySoft.opacity(0.85)))
+                            .offset(x: 2, y: -2)
+                    }
+                }
+                Text(skin.name)
+                    .font(.system(size: 11, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Palette.navy)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.7)
+                Text(stateLabel(isEquipped: isEquipped, owned: owned))
+                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(stateColor(isEquipped: isEquipped, owned: owned))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .padding(.vertical, 8)
+            .padding(.horizontal, 2)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(isEquipped ? Palette.cream : Palette.creamDeep.opacity(owned ? 0.9 : 0.55))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(isEquipped ? Palette.limeDeep : Color.clear, lineWidth: 2.5)
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(!owned)
+        .accessibilityLabel("\(skin.name) \(stateLabel(isEquipped: isEquipped, owned: owned))")
+    }
+
+    private func stateLabel(isEquipped: Bool, owned: Bool) -> String {
+        if isEquipped { return L10n.t("使用中", "Wearing") }
+        if owned { return L10n.t("点击换上", "Tap to wear") }
+        return L10n.t("未解锁", "Locked")
+    }
+
+    private func stateColor(isEquipped: Bool, owned: Bool) -> Color {
+        if isEquipped { return Palette.limeDeep }
+        if owned { return Palette.navySoft }
+        return Palette.navySoft.opacity(0.6)
+    }
+
+    // MARK: - Products
 
     private func productCard(id: String, title: String, subtitle: String, icon: String, owned: Bool) -> some View {
         let product = store.product(id: id)
@@ -165,6 +293,10 @@ struct ShopView: View {
         case .success:
             if product.type == .consumable {
                 store.banner = L10n.t("谢谢你请阿拾喝热可可！", "Thank you for the cocoa!")
+            } else if product.id == StoreProductID.fullUnlock {
+                store.banner = L10n.t("已解锁完整版，全部海域、无尽模式与造型都开放啦！", "Full Version unlocked — every area, endless mode and all looks are open!")
+            } else if product.id == StoreProductID.skinBundle {
+                store.banner = L10n.t("外观皮肤包已解锁，快给阿拾换上新造型吧！", "Skin Bundle unlocked — give Otter a new look!")
             }
         case .pending:
             store.banner = L10n.t("购买等待确认中。", "Purchase is pending approval.")

@@ -5,6 +5,7 @@ final class GameScene: SKScene {
     static let designSize = CGSize(width: 390, height: 844)
 
     weak var session: GameSession?
+    var skin: OtterSkin = .classic
 
     private let backgroundLayer = SKNode()
     private let playLayer = SKNode()
@@ -14,6 +15,7 @@ final class GameScene: SKScene {
     private var creatureNodes: [UUID: SKNode] = [:]
     private var zonePanels: [Int: SKShapeNode] = [:]
     private var zoneTitles: [Int: SKLabelNode] = [:]
+    private var purifiedZones: Set<Int> = []
     private var binNodes: [BinKind: SKNode] = [:]
     private var binPips: [BinKind: [SKShapeNode]] = [:]
     private var binHitRects: [BinKind: CGRect] = [:]
@@ -165,10 +167,20 @@ final class GameScene: SKScene {
         binNodes.removeAll()
         binPips.removeAll()
         binHitRects.removeAll()
+        purifiedZones.removeAll()
         shipNode = nil
         shipCountdown = nil
         otterNode = nil
         buildPlayfield()
+    }
+
+    func setSkin(_ skin: OtterSkin) {
+        guard self.skin != skin else { return }
+        self.skin = skin
+        otterNode?.removeFromParent()
+        otterNode = nil
+        guard playLayer.parent != nil else { return }
+        buildOtter()
     }
 
     private func buildPlayfield() {
@@ -348,7 +360,7 @@ final class GameScene: SKScene {
     }
 
     private func buildOtter() {
-        let otter = BlockArt.otter(height: 108)
+        let otter = BlockArt.otter(height: 108, skin: skin)
         otter.position = CGPoint(x: 340, y: 154)
         otter.zPosition = 5
         otter.run(SKAction.repeatForever(SKAction.sequence([
@@ -360,6 +372,47 @@ final class GameScene: SKScene {
     }
 
     // MARK: - Sync from snapshot
+
+    /// Endless mode refills purified zones mid-round; create nodes for any item or creature the engine added since the last sync.
+    private func syncSpawnedEntities() {
+        guard let session = session else { return }
+        let zoneCount = max(1, session.snapshot.zoneCount)
+        let totalWidth: CGFloat = 390 - 24
+        let panelWidth = (totalWidth - panelGap * CGFloat(zoneCount - 1)) / CGFloat(zoneCount)
+
+        var counters: [Int: Int] = [:]
+        for item in session.engine.items {
+            let zone = item.zone
+            let slot = counters[zone, default: 0]
+            counters[zone] = slot + 1
+            guard itemNodes[item.id] == nil else { continue }
+            let clampedZone = min(max(0, zone), zoneCount - 1)
+            let panelX = 12 + CGFloat(clampedZone) * (panelWidth + panelGap) + panelWidth / 2
+            let column = slot % 2
+            let row = slot / 2
+            let dx: CGFloat = (column == 0 ? -1 : 1) * panelWidth * 0.23
+            let y = gridTopY - CGFloat(row) * gridRowStep
+            let node = makeItemNode(kind: item.kind)
+            node.position = CGPoint(x: panelX + dx, y: y)
+            node.name = "item-\(item.id.uuidString)"
+            node.setScale(0.2)
+            node.run(SKAction.scale(to: 1.0, duration: 0.18))
+            playLayer.addChild(node)
+            itemNodes[item.id] = node
+        }
+
+        for (index, creature) in session.engine.creatures.enumerated() where creatureNodes[creature.id] == nil {
+            let node = makeCreatureNode(kind: creature.kind)
+            let x = min(284, 56 + CGFloat(index) * 60)
+            let y = 198 + CGFloat(index % 2) * 14
+            node.position = CGPoint(x: x, y: y)
+            node.name = "creature-\(creature.id.uuidString)"
+            node.setScale(0.2)
+            node.run(SKAction.scale(to: 1.0, duration: 0.18))
+            playLayer.addChild(node)
+            creatureNodes[creature.id] = node
+        }
+    }
 
     private func syncBins() {
         guard let snap = session?.snapshot else { return }
@@ -393,6 +446,11 @@ final class GameScene: SKScene {
                 label.fontColor = SK.color(0x8CC63F)
             } else {
                 label.text = L10n.t("\(letter) 区 · 剩 \(count)", "Zone \(letter) · \(count) left")
+                label.fontColor = SK.color(0xFFF6E3, alpha: 0.9)
+                if purifiedZones.remove(zone) != nil, let panel = zonePanels[zone] {
+                    panel.fillColor = UIColor.white.withAlphaComponent(0.08)
+                    panel.strokeColor = UIColor.white.withAlphaComponent(0.22)
+                }
             }
         }
     }
@@ -546,6 +604,7 @@ final class GameScene: SKScene {
     // MARK: - Events -> animations
 
     func handle(events: [GameEvent]) {
+        syncSpawnedEntities()
         syncBins()
         for event in events {
             switch event {
@@ -642,10 +701,17 @@ final class GameScene: SKScene {
             SKAction.rotate(byAngle: -0.4, duration: 0.1),
             SKAction.rotate(byAngle: 0.2, duration: 0.06)
         ])
+        let leave = SKAction.group([
+            SKAction.fadeOut(withDuration: 0.22),
+            SKAction.moveBy(x: 0, y: 24, duration: 0.22)
+        ])
         node.run(SKAction.sequence([
             back,
             SKAction.run { node.zPosition = 0 },
-            shake
+            shake,
+            leave,
+            SKAction.run { [weak self] in self?.creatureNodes[creatureID] = nil },
+            SKAction.removeFromParent()
         ]))
         floatText(L10n.t("生态 -10", "Eco -10"), at: CGPoint(x: origin.x, y: origin.y + 36), color: SK.color(0xD94730))
     }
@@ -664,6 +730,7 @@ final class GameScene: SKScene {
 
     private func purifyZone(zone: Int, bonus: Int) {
         guard let panel = zonePanels[zone] else { return }
+        purifiedZones.insert(zone)
         panel.fillColor = SK.color(0x8CC63F, alpha: 0.24)
         panel.strokeColor = SK.color(0x8CC63F, alpha: 0.85)
         panel.removeAction(forKey: "pulse")

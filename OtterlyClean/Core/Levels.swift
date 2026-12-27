@@ -51,6 +51,7 @@ enum LevelFactory {
 enum LevelCatalog {
     static let levelsPerArea = 9
     static let maxTrashPerLevel = 36
+    static let endlessID = "L-ENDLESS"
 
     private static let areaZeroKinds: [TrashKind] = [.bottle, .can, .net, .bag, .straw, .rope]
     private static let regularModes: [LevelMode] = [.timed, .rescue, .coral, .timed, .ecoNoHarm, .rescue, .coral, .ecoNoHarm]
@@ -64,6 +65,22 @@ enum LevelCatalog {
         }
         return result
     }()
+
+    /// Endless tide mode, unlocked by the full version. Kept out of `all` so star totals and "next level" only cover the 36 campaign levels.
+    static let endless = LevelDef(
+        id: endlessID,
+        areaIndex: 0,
+        indexInArea: 0,
+        mode: .endless,
+        duration: 30,
+        trashCount: 9,
+        creatureCount: 2,
+        zones: 3,
+        shipInterval: 12,
+        binCapacity: 3,
+        kinds: TrashKind.allCases,
+        isChallenge: false
+    )
 
     static func makeLevel(area: Int, indexInArea idx: Int) -> LevelDef {
         let challenge = idx == levelsPerArea
@@ -92,7 +109,8 @@ enum LevelCatalog {
     }
 
     static func level(id: String) -> LevelDef? {
-        all.first { $0.id == id }
+        if id == endlessID { return endless }
+        return all.first { $0.id == id }
     }
 
     static func levels(area: Int) -> [LevelDef] {

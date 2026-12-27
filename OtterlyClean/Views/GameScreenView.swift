@@ -11,6 +11,7 @@ struct GameScreenView: View {
     @State private var scene: GameScene
     @State private var showPause = false
     @State private var recordedLevelID: String?
+    @State private var endlessSummary: EndlessSummary?
 
     init(level: LevelDef) {
         self.level = level
@@ -32,6 +33,9 @@ struct GameScreenView: View {
         ZStack {
             SpriteView(scene: scene, options: [.ignoresSiblingOrder])
                 .ignoresSafeArea()
+                .onAppear {
+                    scene.setSkin(save.equippedSkin(skinsUnlocked: store.skinsUnlocked))
+                }
 
             VStack(spacing: 0) {
                 HudView(
@@ -47,14 +51,15 @@ struct GameScreenView: View {
             if session.snapshot.phase == .won, let result = session.snapshot.result {
                 ResultOverlay(level: level, result: result, session: session)
             } else if session.snapshot.phase == .lost {
-                LostOverlay(level: level, remaining: session.snapshot.itemsLeft, session: session)
+                LostOverlay(level: level, remaining: session.snapshot.itemsLeft, endless: endlessSummary, session: session)
             }
 
             if showPause {
                 PauseOverlay(
+                    exitTitle: level.isEndless ? L10n.t("返回主页", "Back Home") : L10n.t("返回海域名录", "Back to Sea Map"),
                     onResume: resumeGame,
                     onRestart: restartFromPause,
-                    onExit: exitToMap
+                    onExit: exitLevel
                 )
             }
         }
@@ -90,6 +95,7 @@ struct GameScreenView: View {
         switch phase {
         case .playing:
             recordedLevelID = nil
+            endlessSummary = nil
         case .won:
             guard let result = session.snapshot.result else { return }
             guard recordedLevelID != result.levelID else { return }
@@ -99,7 +105,15 @@ struct GameScreenView: View {
             let creature = area.creatures[(level.indexInArea - 1) % count]
             save.record(result: result, creature: creature)
         case .lost:
-            break
+            guard level.isEndless, endlessSummary == nil else { return }
+            let score = session.snapshot.score
+            let isNewBest = save.recordEndless(score: score)
+            endlessSummary = EndlessSummary(
+                score: score,
+                sorted: session.snapshot.sortedCount,
+                best: save.data.endlessBestScore,
+                isNewBest: isNewBest
+            )
         }
     }
 
@@ -118,13 +132,18 @@ struct GameScreenView: View {
         showPause = false
         scene.isPaused = false
         recordedLevelID = nil
+        endlessSummary = nil
         session.restart()
     }
 
-    private func exitToMap() {
+    private func exitLevel() {
         showPause = false
         scene.isPaused = false
-        router.popToMap()
+        if level.isEndless {
+            router.popToRoot()
+        } else {
+            router.popToMap()
+        }
     }
 }
 
@@ -146,20 +165,41 @@ struct HudView: View {
         snapshot.phase == .playing && snapshot.remainingSeconds <= 10
     }
 
+    private var capsuleTag: String {
+        if level.isEndless { return L10n.t("冲分挑战", "Score Rush") }
+        return level.isChallenge ? L10n.t("大扫除", "Big Sweep") : level.mode.shortName
+    }
+
+    private var primaryStatTitle: String {
+        level.isEndless ? L10n.t("已清理", "Sorted") : L10n.t("净化度", "Cleaned")
+    }
+
+    private var primaryStatValue: String {
+        level.isEndless ? "\(snapshot.sortedCount)" : "\(snapshot.purificationPercent)%"
+    }
+
+    private var timeTitle: String {
+        level.isEndless ? L10n.t("潮汐时间", "Tide Time") : L10n.t("剩余时间", "Time Left")
+    }
+
+    private var progressFill: Double {
+        level.isEndless ? snapshot.tideFill : Double(snapshot.purificationPercent) / 100.0
+    }
+
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
                 HStack(spacing: 6) {
                     Circle()
-                        .fill(Color(hex: area.colorHex))
+                        .fill(level.isEndless ? Palette.yellow : Color(hex: area.colorHex))
                         .frame(width: 10, height: 10)
-                    Text("\(area.name) \(level.displayIndex)")
+                    Text(level.isEndless ? L10n.t("无尽潮汐", "Endless Tide") : "\(area.name) \(level.displayIndex)")
                         .font(.system(size: 15, weight: .heavy, design: .rounded))
                         .foregroundStyle(Palette.navy)
                     Image(systemName: level.mode.symbol)
                         .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(Palette.limeDeep)
-                    Text(level.isChallenge ? L10n.t("大扫除", "Big Sweep") : level.mode.shortName)
+                    Text(capsuleTag)
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(Palette.navySoft)
                 }
@@ -194,16 +234,16 @@ struct HudView: View {
         VStack(spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.t("净化度", "Cleaned"))
+                    Text(primaryStatTitle)
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(Palette.navySoft)
-                    Text("\(snapshot.purificationPercent)%")
+                    Text(primaryStatValue)
                         .font(.system(size: 24, weight: .heavy, design: .rounded))
                         .foregroundStyle(Palette.navy)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(L10n.t("剩余时间", "Time Left"))
+                    Text(timeTitle)
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(Palette.navySoft)
                     Text(timeText)
@@ -217,7 +257,7 @@ struct HudView: View {
                     Capsule().fill(Palette.creamDeep)
                     Capsule()
                         .fill(LinearGradient(colors: [Palette.lime, Palette.seaHi], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: max(8, geo.size.width * CGFloat(snapshot.purificationPercent) / 100))
+                        .frame(width: max(8, geo.size.width * CGFloat(progressFill)))
                 }
             }
             .frame(height: 10)
@@ -485,9 +525,11 @@ struct ResultOverlay: View {
         switch outcome {
         case .success:
             showUnlock = false
+        case .pending:
+            store.banner = L10n.t("购买等待确认中。", "Purchase is pending approval.")
         case .failed(let message):
             store.banner = message
-        default:
+        case .cancelled:
             break
         }
     }
@@ -512,11 +554,19 @@ struct ResultOverlay: View {
     }
 }
 
+struct EndlessSummary: Equatable {
+    let score: Int
+    let sorted: Int
+    let best: Int
+    let isNewBest: Bool
+}
+
 // MARK: - Lost
 
 struct LostOverlay: View {
     let level: LevelDef
     let remaining: Int
+    let endless: EndlessSummary?
     @ObservedObject var session: GameSession
     @EnvironmentObject private var router: Router
 
@@ -525,25 +575,11 @@ struct LostOverlay: View {
             Color(hex: 0x0B2B4C, opacity: 0.6)
                 .ignoresSafeArea()
             VStack(spacing: 14) {
-                Text(L10n.t("时间到！", "Time's Up!"))
-                    .font(.system(size: 26, weight: .heavy, design: .rounded))
-                    .foregroundStyle(Palette.navy)
-                Text(L10n.t("还剩 \(remaining) 件垃圾没收拾完，再试一次吧。", "\(remaining) pieces of trash left. Give it another go!"))
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Palette.navySoft)
-                    .multilineTextAlignment(.center)
-                Button {
-                    session.restart()
-                } label: {
-                    Text(L10n.t("再来一次", "Try Again"))
+                if level.isEndless {
+                    endlessContent
+                } else {
+                    campaignContent
                 }
-                .buttonStyle(ChunkyButtonStyle(fill: Palette.lime, foreground: Palette.navy))
-                Button {
-                    router.popToMap()
-                } label: {
-                    Text(L10n.t("返回海域名录", "Back to Sea Map"))
-                }
-                .buttonStyle(ChunkyButtonStyle(fill: Palette.creamDeep, foreground: Palette.navy))
             }
             .padding(20)
             .frame(maxWidth: 320)
@@ -555,11 +591,86 @@ struct LostOverlay: View {
             .padding(.horizontal, 32)
         }
     }
+
+    @ViewBuilder
+    private var endlessContent: some View {
+        Text(L10n.t("潮水退去！", "Tide's Out!"))
+            .font(.system(size: 26, weight: .heavy, design: .rounded))
+            .foregroundStyle(Palette.navy)
+        VStack(spacing: 2) {
+            Text(L10n.t("本次得分", "Score"))
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .foregroundStyle(Palette.navySoft)
+            Text("\(endless?.score ?? session.snapshot.score)")
+                .font(.system(size: 44, weight: .heavy, design: .rounded))
+                .foregroundStyle(Palette.navy)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .accessibilityIdentifier("endlessScore")
+        }
+        if let summary = endless {
+            if summary.isNewBest {
+                Text(L10n.t("新纪录！", "New Best!"))
+                    .font(.system(size: 14, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Palette.navy)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Palette.yellow))
+            } else {
+                Text(L10n.t("最高分 \(summary.best)", "Best \(summary.best)"))
+                    .font(.system(size: 13, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Palette.navySoft)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Palette.creamDeep))
+            }
+            Text(L10n.t("一共清理了 \(summary.sorted) 件海洋垃圾。", "You cleaned up \(summary.sorted) pieces of trash."))
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .foregroundStyle(Palette.navySoft)
+                .multilineTextAlignment(.center)
+        }
+        Button {
+            session.restart()
+        } label: {
+            Text(L10n.t("再来一次", "Try Again"))
+        }
+        .buttonStyle(ChunkyButtonStyle(fill: Palette.lime, foreground: Palette.navy))
+        Button {
+            router.popToRoot()
+        } label: {
+            Text(L10n.t("返回主页", "Back Home"))
+        }
+        .buttonStyle(ChunkyButtonStyle(fill: Palette.creamDeep, foreground: Palette.navy))
+    }
+
+    @ViewBuilder
+    private var campaignContent: some View {
+        Text(L10n.t("时间到！", "Time's Up!"))
+            .font(.system(size: 26, weight: .heavy, design: .rounded))
+            .foregroundStyle(Palette.navy)
+        Text(L10n.t("还剩 \(remaining) 件垃圾没收拾完，再试一次吧。", "\(remaining) pieces of trash left. Give it another go!"))
+            .font(.system(size: 14, weight: .semibold, design: .rounded))
+            .foregroundStyle(Palette.navySoft)
+            .multilineTextAlignment(.center)
+        Button {
+            session.restart()
+        } label: {
+            Text(L10n.t("再来一次", "Try Again"))
+        }
+        .buttonStyle(ChunkyButtonStyle(fill: Palette.lime, foreground: Palette.navy))
+        Button {
+            router.popToMap()
+        } label: {
+            Text(L10n.t("返回海域名录", "Back to Sea Map"))
+        }
+        .buttonStyle(ChunkyButtonStyle(fill: Palette.creamDeep, foreground: Palette.navy))
+    }
 }
 
 // MARK: - Pause
 
 struct PauseOverlay: View {
+    let exitTitle: String
     let onResume: () -> Void
     let onRestart: () -> Void
     let onExit: () -> Void
@@ -577,7 +688,7 @@ struct PauseOverlay: View {
                     .buttonStyle(ChunkyButtonStyle(fill: Palette.lime, foreground: Palette.navy))
                 Button(L10n.t("重新开始", "Restart"), action: onRestart)
                     .buttonStyle(ChunkyButtonStyle(fill: Palette.creamDeep, foreground: Palette.navy))
-                Button(L10n.t("返回海域名录", "Back to Sea Map"), action: onExit)
+                Button(exitTitle, action: onExit)
                     .buttonStyle(ChunkyButtonStyle(fill: Palette.creamDeep, foreground: Palette.navy))
             }
             .padding(20)

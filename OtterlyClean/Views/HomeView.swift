@@ -18,10 +18,10 @@ struct HomeView: View {
         ZStack {
             ScreenBackground()
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
+                VStack(spacing: 12) {
                     topBar
-                    OtterMascotView()
-                        .frame(width: 176, height: 196)
+                    OtterMascotView(skin: save.equippedSkin(skinsUnlocked: store.skinsUnlocked))
+                        .frame(width: 152, height: 170)
                         .padding(.top, 2)
                     titleBlock
                     statRow
@@ -29,12 +29,13 @@ struct HomeView: View {
                         router.push(.level(continueLevel))
                     }
                     .buttonStyle(ChunkyButtonStyle(fill: Palette.lime, foreground: Palette.navy))
+                    endlessCard
                     menuButtons
                     Text(L10n.t("零广告 · 不收集任何数据", "No ads · No data collected"))
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.7))
                         .padding(.top, 2)
-                        .padding(.bottom, 14)
+                        .padding(.bottom, 12)
                 }
                 .padding(.horizontal, 24)
             }
@@ -113,6 +114,78 @@ struct HomeView: View {
         )
     }
 
+    private var endlessCard: some View {
+        let unlocked = store.fullUnlocked
+        let best = save.data.endlessBestScore
+        let subtitle: String
+        if unlocked {
+            subtitle = best > 0
+                ? L10n.t("最高分 \(best) · 潮水不停，挑战更高分", "Best \(best) · The tide never stops")
+                : L10n.t("潮水不停，看你能坚持多久、拿多少分", "The tide never stops — how long can you last?")
+        } else {
+            subtitle = L10n.t("完整版解锁 · 潮水不停，挑战最高分", "Included in Full Version · Chase your best score")
+        }
+        return Button {
+            if unlocked {
+                router.push(.level(LevelCatalog.endless))
+            } else {
+                router.push(.shop)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(unlocked ? Palette.yellow : Palette.navySoft.opacity(0.35))
+                        .frame(width: 46, height: 46)
+                    Image(systemName: unlocked ? "infinity" : "lock.fill")
+                        .font(.system(size: 20, weight: .heavy))
+                        .foregroundStyle(unlocked ? Palette.navy : Palette.cream)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L10n.t("无尽模式", "Endless Mode"))
+                        .font(.system(size: 17, weight: .heavy, design: .rounded))
+                        .foregroundStyle(Palette.navy)
+                    Text(subtitle)
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Palette.navySoft)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 6)
+                if unlocked {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .heavy))
+                        .foregroundStyle(Palette.navySoft.opacity(0.6))
+                } else {
+                    Text(lockedBadgeText)
+                        .font(.system(size: 12, weight: .heavy, design: .rounded))
+                        .foregroundStyle(Palette.navy)
+                        .lineLimit(1)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(Palette.creamDeep))
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Palette.cream)
+                    .shadow(color: Palette.navy.opacity(0.18), radius: 6, x: 0, y: 3)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var lockedBadgeText: String {
+        if store.iapAvailable, let product = store.product(id: StoreProductID.fullUnlock) {
+            return L10n.t("完整版 \(product.displayPrice)", "Full \(product.displayPrice)")
+        }
+        return L10n.t("完整版", "Full")
+    }
+
     private var menuButtons: some View {
         VStack(spacing: 10) {
             menuButton(title: L10n.t("海域名录", "Sea Map"), icon: "map.fill", tag: "map")
@@ -142,7 +215,7 @@ struct HomeView: View {
             .font(.system(size: 17, weight: .heavy, design: .rounded))
             .foregroundStyle(Palette.navy)
             .padding(.horizontal, 18)
-            .padding(.vertical, 14)
+            .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -155,28 +228,20 @@ struct HomeView: View {
 }
 
 struct OtterMascotView: View {
+    var skin: OtterSkin = .classic
+
     var body: some View {
         Canvas { context, size in
             let scale = min(size.width / 200.0, size.height / 240.0)
             context.translateBy(x: (size.width - 200 * scale) / 2, y: (size.height - 240 * scale) / 2)
             context.scaleBy(x: scale, y: scale)
-            OtterCanvas.draw(in: &context)
+            OtterCanvas.draw(in: &context, skin: skin)
         }
         .accessibilityHidden(true)
     }
 }
 
 enum OtterCanvas {
-    private static let furLit = Color(hex: 0xE3A564)
-    private static let furMid = Color(hex: 0xB88046)
-    private static let furShade = Color(hex: 0x81582D)
-    private static let furDeep = Color(hex: 0x5A3C1C)
-    private static let bellyLit = Color(hex: 0xE2B683)
-    private static let bellyMid = Color(hex: 0xD5AA7E)
-    private static let bellyShade = Color(hex: 0xC59B76)
-    private static let muzzle = Color(hex: 0xCC9A64)
-    private static let muzzleLit = Color(hex: 0xD9AC76)
-    private static let muzzleShade = Color(hex: 0xB98A55)
     private static let leaf = Color(hex: 0x86962F)
     private static let leafHi = Color(hex: 0xCED461)
     private static let leafStem = Color(hex: 0x7A8B2C)
@@ -184,7 +249,19 @@ enum OtterCanvas {
     private static let brow = Color(hex: 0x3A2A1C)
     private static let cream = Color(hex: 0xFFF6E3)
 
-    static func draw(in ctx: inout GraphicsContext) {
+    static func draw(in ctx: inout GraphicsContext, skin: OtterSkin = .classic) {
+        let palette = skin.palette
+        let furLit = Color(hex: palette.furLit)
+        let furMid = Color(hex: palette.furMid)
+        let furShade = Color(hex: palette.furShade)
+        let furDeep = Color(hex: palette.furDeep)
+        let bellyLit = Color(hex: palette.bellyLit)
+        let bellyMid = Color(hex: palette.bellyMid)
+        let bellyShade = Color(hex: palette.bellyShade)
+        let muzzle = Color(hex: palette.muzzle)
+        let muzzleLit = Color(hex: palette.muzzleLit)
+        let muzzleShade = Color(hex: palette.muzzleShade)
+
         var g = ctx
         g.translateBy(x: 100, y: 132)
         g.scaleBy(x: 1.32, y: -1.32)
@@ -217,6 +294,8 @@ enum OtterCanvas {
         poly([CGPoint(x: -25, y: -22), CGPoint(x: -15, y: -4), CGPoint(x: -1, y: 0), CGPoint(x: -7, y: -18), CGPoint(x: -19, y: -30)], color: bellyLit, in: &g)
         poly([CGPoint(x: 17, y: -10), CGPoint(x: 26, y: -28), CGPoint(x: 17, y: -52), CGPoint(x: 9, y: -28)], color: bellyShade, in: &g)
         poly([CGPoint(x: 17, y: -52), CGPoint(x: 3, y: -64), CGPoint(x: -5, y: -63), CGPoint(x: 7, y: -48)], color: bellyShade, in: &g)
+
+        drawAccessory(skin.accessory, in: &g)
 
         ellipse(cx: -20, cy: -66, w: 28, h: 14, color: furShade, in: &g)
         ellipse(cx: 20, cy: -66, w: 28, h: 14, color: furDeep, in: &g)
@@ -252,6 +331,49 @@ enum OtterCanvas {
         ellipse(cx: -4, cy: 73, w: 17, h: 9, color: leaf, rotation: 0.5, in: &g)
         ellipse(cx: 13, cy: 77, w: 20, h: 10, color: leaf, rotation: -0.5, in: &g)
         ellipse(cx: 14, cy: 78.5, w: 9, h: 4, color: leafHi, rotation: -0.5, in: &g)
+    }
+
+    // Mirrors BlockArt.otterAccessory geometry so the mascot and the in-game otter wear identical skins.
+    private static func drawAccessory(_ accessory: OtterAccessory, in g: inout GraphicsContext) {
+        switch accessory {
+        case .none:
+            break
+        case .scarf:
+            let red = Color(hex: 0xD94730)
+            let deep = Color(hex: 0xA8321F)
+            roundedRect(cx: 0, cy: -8, w: 92, h: 17, radius: 8.5, color: red, rotation: -0.06, in: &g)
+            roundedRect(cx: 0, cy: -8, w: 92, h: 4.5, radius: 2.25, color: cream, rotation: -0.06, in: &g)
+            ellipse(cx: -38, cy: -15, w: 16, h: 16, color: deep, in: &g)
+            roundedRect(cx: -42, cy: -31, w: 13, h: 28, radius: 6, color: red, rotation: 0.16, in: &g)
+            roundedRect(cx: -43.3, cy: -34, w: 13, h: 4, radius: 2, color: cream, rotation: 0.16, in: &g)
+            roundedRect(cx: -45, cy: -44.5, w: 14, h: 4.5, radius: 2, color: deep, rotation: 0.16, in: &g)
+        case .shellPendant:
+            let cord = Color(hex: 0x8A5A2B)
+            strokeLine(from: CGPoint(x: -21, y: 2), to: CGPoint(x: 0, y: -11), width: 2.2, color: cord, in: &g)
+            strokeLine(from: CGPoint(x: 21, y: 2), to: CGPoint(x: 0, y: -11), width: 2.2, color: cord, in: &g)
+            poly([
+                CGPoint(x: -11, y: -12), CGPoint(x: -9, y: -20), CGPoint(x: -4, y: -26),
+                CGPoint(x: 4, y: -26), CGPoint(x: 9, y: -20), CGPoint(x: 11, y: -12), CGPoint(x: 0, y: -8)
+            ], color: Color(hex: 0xFFE2BF), in: &g)
+            poly([
+                CGPoint(x: -5, y: -12), CGPoint(x: -4, y: -19), CGPoint(x: 0, y: -23),
+                CGPoint(x: 4, y: -19), CGPoint(x: 5, y: -12), CGPoint(x: 0, y: -10)
+            ], color: Color(hex: 0xF6C79B), in: &g)
+            let ridge = Color(hex: 0xD99B6C)
+            strokeLine(from: CGPoint(x: 0, y: -10.5), to: CGPoint(x: 0, y: -23), width: 1.4, color: ridge, in: &g)
+            strokeLine(from: CGPoint(x: -5.5, y: -12), to: CGPoint(x: -3.2, y: -20), width: 1.2, color: ridge, in: &g)
+            strokeLine(from: CGPoint(x: 5.5, y: -12), to: CGPoint(x: 3.2, y: -20), width: 1.2, color: ridge, in: &g)
+        }
+    }
+
+    private static func roundedRect(cx: CGFloat, cy: CGFloat, w: CGFloat, h: CGFloat, radius: CGFloat, color: Color, rotation: CGFloat = 0, in ctx: inout GraphicsContext) {
+        var local = ctx
+        local.translateBy(x: cx, y: cy)
+        if rotation != 0 {
+            local.rotate(by: Angle(radians: Double(rotation)))
+        }
+        let rect = CGRect(x: -w / 2, y: -h / 2, width: w, height: h)
+        local.fill(Path(roundedRect: rect, cornerRadius: radius), with: .color(color))
     }
 
     private static func poly(_ points: [CGPoint], color: Color, in ctx: inout GraphicsContext) {

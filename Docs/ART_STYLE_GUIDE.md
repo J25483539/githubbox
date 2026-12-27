@@ -79,3 +79,31 @@
 - **海域背景**：`AreaBackground1..4.imageset`（imageset 名即运行时资源名 `AreaBackground1` ~ `AreaBackground4`，内部文件名 `area1_bg.png` ~ `area4_bg.png`，对应 浅滩 / 珊瑚湾 / 海藻林 / 极地冰海），1024×1728 单倍图；生成图底部水印已裁掉 64px。游戏内由 `GameScene.buildImageBackground` 按等比铺满 390×844 设计分辨率（等比填充会裁掉左右各约 11%），并叠一层 `#0B2B4C` 18% 柔纱保证 HUD 与分区标题可读；资源缺失时回退到程序化背景。
 - **程序化音效**（`Core/SoundSynth.swift`）：全部为确定性 PCM 合成（44.1 kHz 单声道 Float32），无音频文件；cue 列表 `tap / correct / wrongBin / binFull / zoneCleared / shipArrived / ecoHarm / netSkill / win / lose`。`correct` 音高随连击 1–9 档递增；`netSkill` 为滤波噪声 whoosh。
 - **混音与触感**：`SoundEngine` 以 4 路 `AVAudioPlayerNode` 池复用缓冲，`AVAudioSession` 用 `.ambient + .mixWithOthers`（尊重静音键、不打断用户音乐）；静音开关同时关闭触感。触感映射：拾取/放对 light，放错/误伤/失败 error，桶满 rigid，净化 medium，回收船 soft，渔网 heavy，通关 success。
+
+## 8. M3 内容扩展（2026-12）— 阿拾造型与无尽模式 HUD
+
+### 8.1 造型数据（`Core/SkinCatalog.swift`）
+- `OtterPalette` 10 个色值：毛色 4 档（亮 `furLit` / 主 `furMid` / 暗 `furShade` / 深影 `furDeep`）+ 肚皮 3 档（`bellyLit / bellyMid / bellyShade`）+ 吻部 3 档（`muzzleLit / muzzle / muzzleShade`）。眼睛、鼻头、眉、胡须、嘴线、叶芽保持各造型通用（沿用第 1 节色值）。
+- 两套内置色板：
+  - `classic`：与第 1 节主色板一致（`#E3A564 / #B88046 / #81582D / #5A3C1C`，肚皮 `#E2B683 / #D5AA7E / #C59B76`，吻部 `#D9AC76 / #CC9A64 / #B98A55`）。
+  - `snow`（雪团毛色）：毛 `#FFFFFF / #DCE9F2 / #B4C8D8 / #7E98AE`，肚皮 `#FFFFFF / #F1F7FB / #D9E6F0`，吻部 `#FFFFFF / #F0F6FA / #CFDFEA`；明暗仍按 4 档区分，最深的 `#7E98AE` 负责压边。
+- 渲染共用：SwiftUI 主页吉祥物 `OtterCanvas`（`Views/HomeView.swift`）与 SpriteKit 局内海獭 `BlockArt.otter`（`Scenes/BlockArt.swift`）读取同一 `OtterSkin`，配饰几何逐点镜像，切换造型时两处一致。
+
+### 8.2 造型清单
+| id | 名称 | 配饰 | 色板 | 获取 |
+|---|---|---|---|---|
+| `classic` | 原色阿拾 / Classic Otter | `none` | classic | 免费 |
+| `scarf` | 小红围巾 / Cozy Scarf | `scarf` | classic | 皮肤包或完整版 |
+| `shell` | 贝壳吊坠 / Shell Pendant | `shellPendant` | classic | 皮肤包或完整版 |
+| `snow` | 雪团毛色 / Snow Coat | `none` | snow | 皮肤包或完整版 |
+
+### 8.3 配饰几何（阿拾本地坐标：原点身体中心、y 向上、与 150 高的阿拾同单位；绘制在肚皮切面之后、脚与脸部之前）
+- **小红围巾 `scarf`**：主带 92×17 圆角 8.5 @ (0, -8) 旋转 -0.06（`#D94730`）；奶油条纹 92×4.5 圆角 2.25 @ (0, -8) 旋转 -0.06（`#FFF6E3`）；结 r8 @ (-38, -15)（`#A8321F`）；飘带 13×28 圆角 6 @ (-42, -31) 旋转 0.16（`#D94730`），奶油条纹 13×4 圆角 2 @ (-43.3, -34)、流苏 14×4.5 圆角 2 @ (-45, -44.5)（`#A8321F`），同在飘带旋转下。
+- **贝壳吊坠 `shellPendant`**：绳线宽 2.2（`#8A5A2B`）由 (-21, 2) 与 (21, 2) 汇于 (0, -11)；贝壳外片多边形 (-11,-12) (-9,-20) (-4,-26) (4,-26) (9,-20) (11,-12) (0,-8)（`#FFE2BF`）；内切面 (-5,-12) (-4,-19) (0,-23) (4,-19) (5,-12) (0,-10)（`#F6C79B`）；脊线宽 1.4/1.2（`#D99B6C`）：(0,-10.5)→(0,-23)、(-5.5,-12)→(-3.2,-20)、(5.5,-12)→(3.2,-20)。
+
+### 8.4 无尽模式界面
+- **HUD 胶囊**：黄色圆点（`#F3AF19`）+“无尽潮汐 / Endless Tide”+ infinity 图标 +“冲分挑战 / Score Rush”。
+- **状态卡**：左列“已清理 / Sorted”显示累计正确分类件数（不再显示百分比）；右列“潮汐时间 / Tide Time”显示时间银行；圆角进度条表示潮汐时间占上限 60 秒的比例（`tideFill`）。
+- **结算（时间耗尽）**：标题“潮水退去！/ Tide's Out!”→“本次得分”大数字 → 新纪录时黄色胶囊“新纪录！/ New Best!”，否则“最高分 N / Best N”→ 清理件数说明 → “再来一次”→ “返回主页”。
+- **首页入口**：无尽模式卡片位于“开始整理”下方；未解锁时灰蓝锁图标 + “完整版”徽标，点击跳转外观小铺；已解锁时黄色 infinity 图标并显示历史最高分。
+- **外观小铺**：顶部“阿拾的造型”卡（当前造型大图 + 名称 + 标语 + 4 列造型格）；造型格三态：使用中（青柠描边 `#6FA22C` + “使用中”）、已解锁（“点击换上”）、未解锁（缩略图 45% 透明 + 角标锁 + “未解锁”，不可点击）。
