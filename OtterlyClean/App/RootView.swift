@@ -8,7 +8,11 @@ enum GameRoute: Hashable {
 }
 
 final class Router: ObservableObject {
-    @Published var path: [GameRoute] = []
+    @Published var path: [GameRoute]
+
+    init(path: [GameRoute] = []) {
+        self.path = path
+    }
 
     func push(_ route: GameRoute) {
         path.append(route)
@@ -42,7 +46,23 @@ final class Router: ObservableObject {
 }
 
 struct RootView: View {
-    @StateObject private var router = Router()
+    @StateObject private var router: Router
+
+    init() {
+        _router = StateObject(wrappedValue: Router(path: RootView.autostartPath()))
+    }
+
+    /// Debug-only: launch with `-otterlyAutostartLevel L-1-1` (used by CI) to open a level as the initial route.
+    /// The path must be set before the first render; mutating it from onAppear stalls the launch screen.
+    private static func autostartPath() -> [GameRoute] {
+        #if DEBUG
+        if let id = UserDefaults.standard.string(forKey: "otterlyAutostartLevel"),
+           let level = LevelCatalog.level(id: id) {
+            return [.level(level)]
+        }
+        #endif
+        return []
+    }
 
     var body: some View {
         NavigationStack(path: $router.path) {
@@ -62,15 +82,5 @@ struct RootView: View {
         }
         .environmentObject(router)
         .tint(Palette.navy)
-        .onAppear {
-            #if DEBUG
-            // Lets CI capture a gameplay screenshot: launch with `-otterlyAutostartLevel L-1-1`.
-            if router.path.isEmpty,
-               let id = UserDefaults.standard.string(forKey: "otterlyAutostartLevel"),
-               let level = LevelCatalog.level(id: id) {
-                router.path = [.level(level)]
-            }
-            #endif
-        }
     }
 }
