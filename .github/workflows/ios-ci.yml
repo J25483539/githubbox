@@ -12,8 +12,9 @@ concurrency:
 
 jobs:
   build-test:
-    # arm64 macos-15 runners were not acquired after 15 min of queueing (capacity constraints), so use the Intel image
-    runs-on: macos-15-intel
+    # x64 simulators are what we verify with; the macos-15-intel pool repeatedly sat idle for 15 min and got cancelled,
+    # so use the newest Intel image instead
+    runs-on: macos-26-intel
     timeout-minutes: 40
     steps:
       - name: Checkout
