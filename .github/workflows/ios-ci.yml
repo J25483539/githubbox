@@ -12,7 +12,8 @@ concurrency:
 
 jobs:
   build-test:
-    runs-on: macos-15
+    # arm64 macos-15 runners were not acquired after 15 min of queueing (capacity constraints), so use the Intel image
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - name: Checkout
