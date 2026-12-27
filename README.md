@@ -39,7 +39,7 @@ xcodebuild test -project OtterlyClean.xcodeproj -scheme OtterlyClean \
 ## 云端验证（无需 Mac）
 
 把本目录推到 GitHub 后，`.github/workflows/ios-ci.yml` 会在 `macos-26-intel` runner 上自动执行：
-`brew install xcodegen` → `xcodegen generate` → `xcodebuild test`（单元测试）→ 启动模拟器安装并以简体中文启动截图（主页 `screenshots/home.png`，再用调试参数 `-otterlyAutostartLevel L-1-1` 直进第 1 关截 `screenshots/gameplay.png`）→ 作为 `ios-ci-artifacts` 上传（`screenshots/`、`build.log`）。
+`brew install xcodegen` → `xcodegen generate` → `xcodebuild test`（单元测试）→ 启动模拟器安装并以简体中文启动截图（主页 `screenshots/home.png`，再用调试参数 `-otterlyAutostartLevel L-<章节>-1` 分别直进 4 个海域的关卡截 `screenshots/gameplay-L-1-1.png` ~ `gameplay-L-4-1.png`）→ 作为 `ios-ci-artifacts` 上传（`screenshots/`、`build.log`、`app.log`）。
 
 ## 内购（StoreKit 2）
 

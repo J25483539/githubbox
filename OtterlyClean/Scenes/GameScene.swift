@@ -63,7 +63,7 @@ final class GameScene: SKScene {
 
     private func buildBackground() {
         backgroundLayer.removeAllChildren()
-        if let session = session, let image = UIImage(named: "area\(session.level.areaIndex + 1)_bg") {
+        if let session = session, let image = UIImage(named: "AreaBackground\(session.level.areaIndex + 1)") {
             buildImageBackground(image)
             return
         }

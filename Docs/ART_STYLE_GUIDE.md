@@ -76,6 +76,6 @@
 
 ## 7. M2 已落地资产（2026-12）
 - **App 图标**：`Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png`，1024×1024、不透明 24 位 RGB，取自 v6 阿拾定稿参考图。
-- **海域背景**：`AreaBackground1..4.imageset`（文件名 `area1_bg.png` ~ `area4_bg.png`，对应 浅滩 / 珊瑚湾 / 海藻林 / 极地冰海），1024×1728 单倍图；生成图底部水印已裁掉 64px。游戏内由 `GameScene.buildImageBackground` 按等比铺满 390×844 设计分辨率，并叠一层 `#0B2B4C` 18% 柔纱保证 HUD 与分区标题可读。
+- **海域背景**：`AreaBackground1..4.imageset`（imageset 名即运行时资源名 `AreaBackground1` ~ `AreaBackground4`，内部文件名 `area1_bg.png` ~ `area4_bg.png`，对应 浅滩 / 珊瑚湾 / 海藻林 / 极地冰海），1024×1728 单倍图；生成图底部水印已裁掉 64px。游戏内由 `GameScene.buildImageBackground` 按等比铺满 390×844 设计分辨率（等比填充会裁掉左右各约 11%），并叠一层 `#0B2B4C` 18% 柔纱保证 HUD 与分区标题可读；资源缺失时回退到程序化背景。
 - **程序化音效**（`Core/SoundSynth.swift`）：全部为确定性 PCM 合成（44.1 kHz 单声道 Float32），无音频文件；cue 列表 `tap / correct / wrongBin / binFull / zoneCleared / shipArrived / ecoHarm / netSkill / win / lose`。`correct` 音高随连击 1–9 档递增；`netSkill` 为滤波噪声 whoosh。
 - **混音与触感**：`SoundEngine` 以 4 路 `AVAudioPlayerNode` 池复用缓冲，`AVAudioSession` 用 `.ambient + .mixWithOthers`（尊重静音键、不打断用户音乐）；静音开关同时关闭触感。触感映射：拾取/放对 light，放错/误伤/失败 error，桶满 rigid，净化 medium，回收船 soft，渔网 heavy，通关 success。

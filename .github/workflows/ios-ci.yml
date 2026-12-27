@@ -87,11 +87,15 @@ jobs:
             xcrun simctl io "$UDID" screenshot screenshots/home.png || true
             xcrun simctl terminate "$UDID" com.otterlyclean.app || true
             sleep 1
-            # Debug-only launch argument jumps straight into the first level for a gameplay screenshot
-            xcrun simctl launch "$UDID" com.otterlyclean.app -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -otterlyAutostartLevel L-1-1 || true
-            sleep 10
-            xcrun simctl io "$UDID" screenshot screenshots/gameplay.png || true
-            xcrun simctl spawn "$UDID" log show --last 25s --style compact --predicate 'process == "OtterlyClean"' > app.log 2>&1 || true
+            # Debug-only launch argument opens a level directly; one launch per area backdrops (L-<area>-1)
+            for LEVEL in L-1-1 L-2-1 L-3-1 L-4-1; do
+              xcrun simctl terminate "$UDID" com.otterlyclean.app || true
+              sleep 1
+              xcrun simctl launch "$UDID" com.otterlyclean.app -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -otterlyAutostartLevel "$LEVEL" || true
+              sleep 9
+              xcrun simctl io "$UDID" screenshot "screenshots/gameplay-$LEVEL.png" || true
+            done
+            xcrun simctl spawn "$UDID" log show --last 60s --style compact --predicate 'process == "OtterlyClean"' > app.log 2>&1 || true
           else
             echo "App bundle not found at $APP"
           fi
