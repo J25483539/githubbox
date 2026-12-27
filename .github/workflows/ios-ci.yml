@@ -72,7 +72,7 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
 
-      - name: Launch app and capture simulator screenshot
+      - name: Launch app and capture simulator screenshots
         if: always() && steps.sim.outputs.udid != ''
         run: |
           UDID="${{ steps.sim.outputs.udid }}"
@@ -80,9 +80,16 @@ jobs:
           mkdir -p screenshots
           if [ -d "$APP" ]; then
             xcrun simctl install "$UDID" "$APP"
-            xcrun simctl launch "$UDID" com.otterlyclean.app || true
+            # Force Simplified Chinese so screenshots show the zh-Hans copy instead of the simulator default
+            xcrun simctl launch "$UDID" com.otterlyclean.app -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN || true
             sleep 8
             xcrun simctl io "$UDID" screenshot screenshots/home.png || true
+            xcrun simctl terminate "$UDID" com.otterlyclean.app || true
+            sleep 1
+            # Debug-only launch argument jumps straight into the first level for a gameplay screenshot
+            xcrun simctl launch "$UDID" com.otterlyclean.app -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN -otterlyAutostartLevel L-1-1 || true
+            sleep 8
+            xcrun simctl io "$UDID" screenshot screenshots/gameplay.png || true
           else
             echo "App bundle not found at $APP"
           fi

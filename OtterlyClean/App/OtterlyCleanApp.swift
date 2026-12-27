@@ -14,6 +14,12 @@ struct OtterlyCleanApp: App {
                 .task {
                     await store.load()
                 }
+                .onAppear {
+                    SoundEngine.shared.isMuted = save.data.muted
+                }
+                .onChange(of: save.data.muted) { newValue in
+                    SoundEngine.shared.isMuted = newValue
+                }
         }
     }
 }

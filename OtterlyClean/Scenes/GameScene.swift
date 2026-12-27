@@ -62,6 +62,11 @@ final class GameScene: SKScene {
     // MARK: - Static background
 
     private func buildBackground() {
+        backgroundLayer.removeAllChildren()
+        if let session = session, let image = UIImage(named: "area\(session.level.areaIndex + 1)_bg") {
+            buildImageBackground(image)
+            return
+        }
         let mid = SK.rect(size: CGSize(width: 390, height: 844), color: SK.color(0x004789))
         mid.position = CGPoint(x: 195, y: 422)
         backgroundLayer.addChild(mid)
@@ -128,6 +133,20 @@ final class GameScene: SKScene {
         let star = SK.circle(radius: 6, color: SK.color(0xF19122))
         star.position = CGPoint(x: 300, y: 164)
         backgroundLayer.addChild(star)
+    }
+
+    private func buildImageBackground(_ image: UIImage) {
+        let sceneSize = GameScene.designSize
+        let sprite = SKSpriteNode(texture: SKTexture(image: image))
+        let scale = max(sceneSize.width / image.size.width, sceneSize.height / image.size.height)
+        sprite.size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        sprite.position = CGPoint(x: sceneSize.width / 2, y: sceneSize.height / 2)
+        backgroundLayer.addChild(sprite)
+
+        // Soft navy veil keeps white zone titles and HUD text readable over the illustrated backdrop.
+        let veil = SK.rect(size: sceneSize, color: SK.color(0x0B2B4C, alpha: 0.18))
+        veil.position = CGPoint(x: sceneSize.width / 2, y: sceneSize.height / 2)
+        backgroundLayer.addChild(veil)
     }
 
     // MARK: - Playfield
@@ -414,6 +433,8 @@ final class GameScene: SKScene {
         draggingCreatureID = target.isCreature ? target.id : nil
         target.node.removeAction(forKey: "idle")
         target.node.zPosition = 60
+        SoundEngine.shared.play(.tap)
+        Haptics.impact(.light)
         let liftScale: CGFloat = target.isCreature ? 1.3 : 1.14
         target.node.run(SKAction.group([
             SKAction.scale(to: liftScale, duration: 0.08),
@@ -528,27 +549,47 @@ final class GameScene: SKScene {
         syncBins()
         for event in events {
             switch event {
-            case .correct(let itemID, let bin, let gain, _, let multiplier):
+            case .correct(let itemID, let bin, let gain, let combo, let multiplier):
                 animateCorrect(itemID: itemID, bin: bin, gain: gain, multiplier: multiplier)
+                SoundEngine.shared.play(.correct, combo: combo)
+                Haptics.impact(.light)
             case .wrongBin(let itemID, _):
                 animateReturn(itemID: itemID, text: "-3s", color: SK.color(0xD94730))
+                SoundEngine.shared.play(.wrongBin)
+                Haptics.notify(.error)
             case .binFull(let bin):
                 shakeBin(bin)
+                SoundEngine.shared.play(.binFull)
+                Haptics.impact(.rigid)
             case .zoneCleared(let zone, let bonus):
                 purifyZone(zone: zone, bonus: bonus)
+                SoundEngine.shared.play(.zoneCleared)
+                Haptics.impact(.medium)
             case .shipArrived(let shipped, let bonus, _):
                 animateShip(shipped: shipped, bonus: bonus)
+                if shipped > 0 {
+                    SoundEngine.shared.play(.shipArrived)
+                    Haptics.impact(.soft)
+                }
             case .ecoHarm(let creatureID, _):
                 animateCreatureHarm(creatureID: creatureID)
+                SoundEngine.shared.play(.ecoHarm)
+                Haptics.notify(.error)
             case .comboReset:
                 break
             case .netSkill(let targets):
                 animateNetSkill(targets: targets)
+                SoundEngine.shared.play(.netSkill)
+                Haptics.impact(.heavy)
             case .won:
                 celebrate()
+                SoundEngine.shared.play(.win)
+                Haptics.notify(.success)
             case .lost:
                 otterNode?.removeAction(forKey: "idle")
                 otterNode?.run(SKAction.rotate(byAngle: -0.12, duration: 0.3))
+                SoundEngine.shared.play(.lose)
+                Haptics.notify(.error)
             }
         }
     }

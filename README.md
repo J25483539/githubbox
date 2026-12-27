@@ -38,8 +38,8 @@ xcodebuild test -project OtterlyClean.xcodeproj -scheme OtterlyClean \
 
 ## 云端验证（无需 Mac）
 
-把本目录推到 GitHub 后，`.github/workflows/ios-ci.yml` 会在 `macos-15` runner 上自动执行：
-`brew install xcodegen` → `xcodegen generate` → `xcodebuild test`（单元测试）→ 启动模拟器安装并截图 → 作为 `ios-ci-artifacts` 上传（`screenshots/home.png`、`build.log`）。
+把本目录推到 GitHub 后，`.github/workflows/ios-ci.yml` 会在 `macos-15-intel` runner 上自动执行：
+`brew install xcodegen` → `xcodegen generate` → `xcodebuild test`（单元测试）→ 启动模拟器安装并以简体中文启动截图（主页 `screenshots/home.png`，再用调试参数 `-otterlyAutostartLevel L-1-1` 直进第 1 关截 `screenshots/gameplay.png`）→ 作为 `ios-ci-artifacts` 上传（`screenshots/`、`build.log`）。
 
 ## 内购（StoreKit 2）
 
@@ -53,16 +53,19 @@ xcodebuild test -project OtterlyClean.xcodeproj -scheme OtterlyClean \
 - 中国大陆区商店（`Storefront.countryCode == "CHN"`）自动隐藏内购入口（版号要求），其余地区正常售卖。
 - 上架前需在 App Store Connect 创建同名商品、签署付费 App 协议、填写银行与税务；CI 上传 TestFlight 时把 App Store Connect API Key 放进 GitHub Secrets（不要发在聊天里）。
 
-## 当前里程碑（M1）包含
+## 当前里程碑（M1 + M2）包含
 
 - 可编译运行的 MVP：主页 → 海域名录（4 海域 × 9 关，第 1 章免费）→ 玩法（拖拽垃圾分类、三桶容量、回收船、连击倍率、区域净化、生态误伤扣分、渔网技能、三星结算）→ 图鉴 / 小铺 / 设置。
 - 游戏内容数据：36 关（4 章 × 8 关 + 1 个大扫除）、8 种垃圾、12 种图鉴生物、4 种玩法标签（限时清港 / 营救海龟 / 珊瑚复苏 / 生态无伤）。
-- 场景内的阿拾/垃圾/垃圾桶/回收船当前用 SpriteKit 纯色形状按风格指南绘制（占位级），后续替换为定稿贴图。
+- **M2 美术**：1024×1024 App 图标；4 张海域背景图（浅滩 / 珊瑚湾 / 海藻林 / 极地冰海）已接入 `GameScene`，未注册图片时自动回退到程序化背景。
+- **M2 音效**：纯 Swift 程序化合成 10 种音效（`Core/SoundSynth.swift` + `Core/SoundEngine.swift`）+ 触感反馈（`Core/Haptics.swift`），已挂接到拾取、放对、放错、桶满、区域净化、回收船、生态误伤、渔网、胜利、失败事件；设置里的静音开关同时关闭音效与触感。
+- 场景内的阿拾/垃圾/垃圾桶/回收船当前仍用 SpriteKit 纯色形状按风格指南绘制（占位级），后续替换为定稿贴图。
 
 ## 待办（M2+）
 
-- [ ] 用定稿参考图产出干净 PNG 精灵（阿拾四表情 + 垃圾 + 桶 + 四章背景）替换形状占位
-- [ ] 1024×1024 App 图标（`AppIcon.appiconset` 目前为空占位）
-- [ ] 程序化音效与触感反馈
+- [ ] 用定稿参考图产出干净 PNG 精灵（阿拾四表情 + 垃圾 + 桶）替换形状占位
+- [x] 四章背景图（`AreaBackground1..4`）
+- [x] 1024×1024 App 图标（`AppIcon.appiconset`）
+- [x] 程序化音效与触感反馈
 - [ ] 皮肤包内容（围巾、贝壳吊坠等）与无尽模式
 - [ ] 隐私政策页面、App 备案（中国大陆）、App Store Connect 元数据与 TestFlight 上传流水线

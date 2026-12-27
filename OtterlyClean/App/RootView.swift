@@ -62,5 +62,15 @@ struct RootView: View {
         }
         .environmentObject(router)
         .tint(Palette.navy)
+        .onAppear {
+            #if DEBUG
+            // Lets CI capture a gameplay screenshot: launch with `-otterlyAutostartLevel L-1-1`.
+            if router.path.isEmpty,
+               let id = UserDefaults.standard.string(forKey: "otterlyAutostartLevel"),
+               let level = LevelCatalog.level(id: id) {
+                router.path = [.level(level)]
+            }
+            #endif
+        }
     }
 }
