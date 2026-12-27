@@ -1,0 +1,125 @@
+{
+  "identifier" : "6F2C1A5E-9B7D-4C3E-8A11-0D5C7E9F2B31",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "2.99",
+      "familyShareable" : false,
+      "internalID" : "OC-FULL-0001",
+      "localizations" : [
+        {
+          "description" : "解锁全部 4 章海域与无尽模式，一次购买永久拥有。",
+          "displayName" : "拾光海獭 完整版",
+          "locale" : "zh_CN"
+        },
+        {
+          "description" : "Unlock all 4 sea areas and endless mode. One-time purchase.",
+          "displayName" : "Otterly Clean Full Version",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.otterlyclean.full.unlock",
+      "referenceName" : "Full Unlock",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "1.99",
+      "familyShareable" : false,
+      "internalID" : "OC-SKIN-0001",
+      "localizations" : [
+        {
+          "description" : "给阿拾换上小围巾、贝壳吊坠等新造型。",
+          "displayName" : "外观皮肤包",
+          "locale" : "zh_CN"
+        },
+        {
+          "description" : "New looks for Otter: scarf, shell pendant and more.",
+          "displayName" : "Otter Skin Bundle",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.otterlyclean.skins.bundle",
+      "referenceName" : "Skin Bundle",
+      "type" : "NonConsumable"
+    },
+    {
+      "displayPrice" : "0.99",
+      "familyShareable" : false,
+      "internalID" : "OC-TIP-S",
+      "localizations" : [
+        {
+          "description" : "请阿拾喝一杯小热可可，纯属心意支持。",
+          "displayName" : "小杯热可可",
+          "locale" : "zh_CN"
+        },
+        {
+          "description" : "Buy Otter a small hot cocoa. A pure tip of support.",
+          "displayName" : "Small Cocoa",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.otterlyclean.tip.small",
+      "referenceName" : "Tip Small",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "2.99",
+      "familyShareable" : false,
+      "internalID" : "OC-TIP-M",
+      "localizations" : [
+        {
+          "description" : "请阿拾喝一大杯热可可，纯属心意支持。",
+          "displayName" : "大杯热可可",
+          "locale" : "zh_CN"
+        },
+        {
+          "description" : "Buy Otter a large hot cocoa. A pure tip of support.",
+          "displayName" : "Large Cocoa",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.otterlyclean.tip.medium",
+      "referenceName" : "Tip Medium",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "9.99",
+      "familyShareable" : false,
+      "internalID" : "OC-TIP-L",
+      "localizations" : [
+        {
+          "description" : "请阿拾和整片海的朋友喝热可可，纯属心意支持。",
+          "displayName" : "整片海的热可可",
+          "locale" : "zh_CN"
+        },
+        {
+          "description" : "Hot cocoa for Otter and the whole bay. A pure tip of support.",
+          "displayName" : "Cocoa for the Bay",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.otterlyclean.tip.large",
+      "referenceName" : "Tip Large",
+      "type" : "Consumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "1234567890",
+    "_developerTeamID" : "",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "zh_CN",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

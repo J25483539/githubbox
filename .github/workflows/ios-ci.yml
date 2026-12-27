@@ -1,0 +1,97 @@
+name: iOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Pick an iPhone simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available --json | ruby -rjson -e '
+            d = JSON.parse(STDIN.read)["devices"]
+            all = d.values.flatten.select { |x| x["isAvailable"] && x["name"].include?("iPhone") }
+            pref = ["iPhone 16 Pro", "iPhone 16", "iPhone 15 Pro", "iPhone 15"]
+            pick = nil
+            pref.each { |p| pick = all.find { |x| x["name"] == p }; break if pick }
+            pick ||= all.first
+            abort("No iPhone simulator available") if pick.nil?
+            puts pick["udid"]
+          ')
+          echo "Simulator UDID: $UDID"
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Build and run unit tests
+        run: |
+          xcodebuild test \
+            -project OtterlyClean.xcodeproj \
+            -scheme OtterlyClean \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build \
+            -resultBundlePath TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            > build.log 2>&1 || true
+          grep -E "Test Suite|Test Case|error:|failed|TEST|BUILD" build.log | tail -n 120 || true
+          if grep -q "TEST SUCCEEDED" build.log || grep -q "TEST EXECUTE SUCCEEDED" build.log; then
+            echo "Unit tests passed."
+          else
+            echo "::error::xcodebuild test failed"
+            tail -n 150 build.log
+            exit 1
+          fi
+
+      - name: Boot simulator
+        if: always() && steps.sim.outputs.udid != ''
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Launch app and capture simulator screenshot
+        if: always() && steps.sim.outputs.udid != ''
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          APP="build/Build/Products/Debug-iphonesimulator/OtterlyClean.app"
+          mkdir -p screenshots
+          if [ -d "$APP" ]; then
+            xcrun simctl install "$UDID" "$APP"
+            xcrun simctl launch "$UDID" com.otterlyclean.app || true
+            sleep 8
+            xcrun simctl io "$UDID" screenshot screenshots/home.png || true
+          else
+            echo "App bundle not found at $APP"
+          fi
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ci-artifacts
+          path: |
+            screenshots/
+            build.log
+          if-no-files-found: ignore

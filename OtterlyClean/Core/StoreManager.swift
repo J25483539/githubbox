@@ -1,0 +1,134 @@
+import Foundation
+import Combine
+import StoreKit
+
+enum StoreProductID {
+    static let fullUnlock = "com.otterlyclean.full.unlock"
+    static let skinBundle = "com.otterlyclean.skins.bundle"
+    static let tipSmall = "com.otterlyclean.tip.small"
+    static let tipMedium = "com.otterlyclean.tip.medium"
+    static let tipLarge = "com.otterlyclean.tip.large"
+
+    static let all: [String] = [fullUnlock, skinBundle, tipSmall, tipMedium, tipLarge]
+}
+
+enum PurchaseOutcome: Equatable {
+    case success
+    case cancelled
+    case pending
+    case failed(String)
+}
+
+final class StoreManager: ObservableObject {
+    @Published private(set) var products: [Product] = []
+    @Published private(set) var purchasedIDs: Set<String> = []
+    @Published private(set) var storefrontCountry: String = ""
+    @Published var banner: String?
+    @Published private(set) var isLoading = false
+
+    private var updatesTask: Task<Void, Never>?
+
+    var fullUnlocked: Bool {
+        purchasedIDs.contains(StoreProductID.fullUnlock)
+    }
+
+    var skinsUnlocked: Bool {
+        purchasedIDs.contains(StoreProductID.skinBundle) || fullUnlocked
+    }
+
+    // Mainland China storefront hides IAP (game license requirement); reads real storefront, never hardcoded prices.
+    var iapAvailable: Bool {
+        storefrontCountry != "CHN"
+    }
+
+    func product(id: String) -> Product? {
+        products.first { $0.id == id }
+    }
+
+    deinit {
+        updatesTask?.cancel()
+    }
+
+    @MainActor
+    func load() async {
+        if let storefront = try? await Storefront.current {
+            storefrontCountry = storefront.countryCode
+        }
+        startUpdatesListener()
+        await refreshEntitlements()
+        isLoading = true
+        do {
+            let loaded = try await Product.products(for: StoreProductID.all)
+            products = loaded.sorted { $0.price < $1.price }
+        } catch {
+            products = []
+        }
+        isLoading = false
+    }
+
+    @MainActor
+    private func startUpdatesListener() {
+        guard updatesTask == nil else { return }
+        updatesTask = Task { [weak self] in
+            for await update in Transaction.updates {
+                guard let self else { break }
+                if case .verified(let transaction) = update {
+                    await transaction.finish()
+                }
+                await self.refreshEntitlements()
+            }
+        }
+    }
+
+    @MainActor
+    func refreshEntitlements() async {
+        var active: Set<String> = []
+        for await result in Transaction.currentEntitlements {
+            if case .verified(let transaction) = result, transaction.revocationDate == nil {
+                active.insert(transaction.productID)
+            }
+        }
+        purchasedIDs = active
+    }
+
+    @MainActor
+    func purchase(_ product: Product) async -> PurchaseOutcome {
+        do {
+            let result = try await product.purchase()
+            switch result {
+            case .success(let verification):
+                switch verification {
+                case .verified(let transaction):
+                    await transaction.finish()
+                    await refreshEntitlements()
+                    return .success
+                case .unverified:
+                    return .failed(L10n.t("购买校验未通过，请稍后重试。", "Purchase could not be verified."))
+                }
+            case .userCancelled:
+                return .cancelled
+            case .pending:
+                return .pending
+            @unknown default:
+                return .failed(L10n.t("未知的购买状态。", "Unknown purchase state."))
+            }
+        } catch {
+            return .failed(error.localizedDescription)
+        }
+    }
+
+    @MainActor
+    func restore() async {
+        do {
+            try await AppStore.sync()
+            await refreshEntitlements()
+            if purchasedIDs.isEmpty {
+                banner = L10n.t("没有找到可恢复的购买记录。", "No previous purchases were found.")
+            } else {
+                banner = L10n.t("已恢复购买，感谢你的支持！", "Purchases restored. Thank you!")
+            }
+        } catch {
+            banner = L10n.t("恢复购买失败：\(error.localizedDescription)", "Restore failed: \(error.localizedDescription)")
+        }
+    }
+}

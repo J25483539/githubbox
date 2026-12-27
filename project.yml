@@ -1,0 +1,81 @@
+name: OtterlyClean
+options:
+  bundleIdPrefix: com.otterlyclean
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+  developmentLanguage: zh-Hans
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+targets:
+  OtterlyClean:
+    type: application
+    platform: iOS
+    sources:
+      - path: OtterlyClean
+        excludes:
+          - "Resources/OtterlyClean.storekit"
+          - "Resources/Info.plist"
+    info:
+      path: OtterlyClean/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: 拾光海獭
+        CFBundleDevelopmentRegion: zh-Hans
+        CFBundleLocalizations:
+          - zh-Hans
+          - en
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UIRequiresFullScreen: true
+        UIUserInterfaceStyle: Light
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.otterlyclean.app
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SUPPORTS_MACCATALYST: NO
+        ENABLE_PREVIEWS: YES
+  OtterlyCleanTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: OtterlyCleanTests
+    dependencies:
+      - target: OtterlyClean
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.otterlyclean.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/OtterlyClean.app/OtterlyClean"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  OtterlyClean:
+    build:
+      targets:
+        OtterlyClean: all
+        OtterlyCleanTests: [test]
+    run:
+      config: Debug
+      storeKitConfiguration: OtterlyClean/Resources/OtterlyClean.storekit
+    test:
+      config: Debug
+      targets:
+        - OtterlyCleanTests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

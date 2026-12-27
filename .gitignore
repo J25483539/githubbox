@@ -1,0 +1,35 @@
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# XcodeGen 生成的工程（由 `xcodegen generate` 重建，不入库）
+*.xcodeproj
+*.xcworkspace
+
+# Xcode 用户状态
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+
+# 构建与测试产物
+build/
+DerivedData/
+*.xcresult
+*.log
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# 签名与密钥（App Store Connect API Key 只放 GitHub Secrets，绝不出现在仓库里）
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+AuthKey_*.p8
+.env
+.env.*
