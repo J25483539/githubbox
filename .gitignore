@@ -17,6 +17,8 @@ xcuserdata/
 
 # 构建与测试产物
 build/
+build-device/
+dist/
 DerivedData/
 *.xcresult
 *.log

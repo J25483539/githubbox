@@ -46,6 +46,30 @@ struct SettingsView: View {
                                 .shadow(color: Palette.navy.opacity(0.18), radius: 8, x: 0, y: 4)
                         )
 
+                        #if DEBUG
+                        VStack(alignment: .leading, spacing: 0) {
+                            Toggle(isOn: $store.debugUnlockAll) {
+                                settingLabel(icon: "wrench.and.screwdriver.fill", title: L10n.t("解锁全部内容（调试）", "Unlock Everything (Debug)"))
+                            }
+                            .tint(Palette.lime)
+                            .padding(.vertical, 12)
+                            Text(L10n.t(
+                                "仅调试构建显示：免内购体验完整版 4 章海域、无尽模式与全部阿拾造型。",
+                                "Debug builds only: try all 4 areas, endless mode and every otter look without purchasing."
+                            ))
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundStyle(Palette.navySoft)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.bottom, 12)
+                        }
+                        .padding(.horizontal, 16)
+                        .background(
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .fill(Palette.cream)
+                                .shadow(color: Palette.navy.opacity(0.18), radius: 8, x: 0, y: 4)
+                        )
+                        #endif
+
                         Button {
                             Task { await store.restore() }
                         } label: {

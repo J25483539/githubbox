@@ -15,7 +15,7 @@ jobs:
     # x64 simulators are what we verify with; the macos-15-intel pool repeatedly sat idle for 15 min and got cancelled,
     # so use the newest Intel image instead
     runs-on: macos-26-intel
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -65,6 +65,41 @@ jobs:
             tail -n 150 build.log
             exit 1
           fi
+
+      # Unsigned device build for sideloading with a free Apple ID (Sideloadly / AltStore re-signs it on the user's PC).
+      - name: Build unsigned IPA for sideloading
+        run: |
+          xcodebuild build \
+            -project OtterlyClean.xcodeproj \
+            -scheme OtterlyClean \
+            -configuration Debug \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build-device \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            > device-build.log 2>&1 || true
+          APP="build-device/Build/Products/Debug-iphoneos/OtterlyClean.app"
+          if [ ! -d "$APP" ]; then
+            echo "::error::Device build failed"
+            tail -n 120 device-build.log
+            exit 1
+          fi
+          if [ ! -f "$APP/OtterlyClean" ] || [ ! -f "$APP/Info.plist" ]; then
+            echo "::error::Incomplete app bundle at $APP"
+            ls -la "$APP"
+            exit 1
+          fi
+          echo "Bundle ID: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
+          echo "MinimumOS: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist")"
+          echo "Archs: $(lipo -archs "$APP/OtterlyClean")"
+          mkdir -p dist
+          rm -rf dist/Payload
+          mkdir -p dist/Payload
+          cp -R "$APP" dist/Payload/
+          (cd dist && zip -qry otterlyclean-trial-unsigned.ipa Payload && rm -rf Payload)
+          ls -lh dist/otterlyclean-trial-unsigned.ipa
 
       - name: Boot simulator
         if: always() && steps.sim.outputs.udid != ''
@@ -117,3 +152,13 @@ jobs:
             build.log
             app.log
           if-no-files-found: ignore
+
+      - name: Upload unsigned IPA
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: otterlyclean-unsigned-ipa
+          path: |
+            dist/otterlyclean-trial-unsigned.ipa
+            device-build.log
+          if-no-files-found: error

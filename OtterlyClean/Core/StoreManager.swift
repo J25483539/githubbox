@@ -49,14 +49,27 @@ final class StoreManager: ObservableObject {
     @Published var banner: String?
     @Published private(set) var isLoading = false
 
+    #if DEBUG
+    /// Sideload/QA builds only: unlock the Full Version locally without StoreKit.
+    @Published var debugUnlockAll: Bool = UserDefaults.standard.bool(forKey: "otterlyDebugUnlockAll") {
+        didSet { UserDefaults.standard.set(debugUnlockAll, forKey: "otterlyDebugUnlockAll") }
+    }
+    #endif
+
     private var updatesTask: Task<Void, Never>?
 
     var fullUnlocked: Bool {
-        StoreRules.fullUnlocked(purchasedIDs: purchasedIDs)
+        #if DEBUG
+        if debugUnlockAll { return true }
+        #endif
+        return StoreRules.fullUnlocked(purchasedIDs: purchasedIDs)
     }
 
     var skinsUnlocked: Bool {
-        StoreRules.skinsUnlocked(purchasedIDs: purchasedIDs)
+        #if DEBUG
+        if debugUnlockAll { return true }
+        #endif
+        return StoreRules.skinsUnlocked(purchasedIDs: purchasedIDs)
     }
 
     // Reads the real storefront, never hardcoded prices.
@@ -74,7 +87,7 @@ final class StoreManager: ObservableObject {
 
     @MainActor
     func load() async {
-        if let storefront = try? await Storefront.current {
+        if let storefront = await Storefront.current {
             storefrontCountry = storefront.countryCode
         }
         startUpdatesListener()

@@ -41,6 +41,20 @@ xcodebuild test -project OtterlyClean.xcodeproj -scheme OtterlyClean \
 把本目录推到 GitHub 后，`.github/workflows/ios-ci.yml` 会在 `macos-26-intel` runner 上自动执行：
 `brew install xcodegen` → `xcodegen generate` → `xcodebuild test`（单元测试）→ 启动模拟器安装并以简体中文启动截图（主页 `screenshots/home.png`；再用调试参数 `-otterlyAutostartLevel L-<章节>-1` 分别直进 4 个海域的关卡截 `screenshots/gameplay-L-1-1.png` ~ `gameplay-L-4-1.png`，并用 `-otterlyAutostartLevel L-ENDLESS` 直进无尽模式截 `screenshots/gameplay-L-ENDLESS.png`；用 `-otterlyAutostartRoute shop` 直进外观小铺截 `screenshots/shop.png`）→ 作为 `ios-ci-artifacts` 上传（`screenshots/`、`build.log`、`app.log`）。
 > 调试启动参数仅在 DEBUG 构建生效（`App/RootView.swift`）。`simctl launch` 不会套用 StoreKit 配置，所以 CI 里的小铺截图只验证布局与造型卡，商品价格显示为“暂不可用”；在 Xcode 运行或 TestFlight 中价格由 StoreKit 正常读取。
+>
+> 同一次运行还会额外编译一份未签名 iPhone 设备包，作为 `otterlyclean-unsigned-ipa` 产物上传（见下一节）。
+
+## 侧载到 iPhone 体验（无需开发者账号）
+
+`otterlyclean-unsigned-ipa` 产物内含 `otterlyclean-trial-unsigned.ipa` 与 `device-build.log`。这是 **Debug 试玩构建**，可用免费 Apple ID 自签名安装到自己的 iPhone：
+
+1. 打开仓库 Actions 页最近一次成功的运行，下载 `otterlyclean-unsigned-ipa` 并解压出 `otterlyclean-trial-unsigned.ipa`。
+2. Windows 电脑安装 [Sideloadly](https://sideloadly.io/)，并按提示装好 Apple Devices（Microsoft Store）或 iTunes（Apple 官网版）提供 iPhone 驱动；用数据线连接 iPhone，解锁并点“信任此电脑”。
+3. 把 `.ipa` 拖进 Sideloadly，填入自己的 Apple ID（免费账号即可），点 Start，按提示完成密码与双重认证。若提示 Bundle ID 不可用，可在 Sideloadly 高级选项里改成唯一 ID（如 `com.otterlyclean.trial`）。
+4. 首次使用需在 iPhone「设置 → 隐私与安全性 → 开发者模式」打开开发者模式并重启；若提示未受信任的开发者，到「设置 → 通用 → VPN 与设备管理」信任对应证书。
+5. 免费 Apple ID 限制：签名 7 天过期（过期后重新侧载即可）；最多同时安装 3 个自签名 App；不加载 App Store 商品（小铺按钮显示“暂不可用”，不会产生扣费）。
+
+免内购体验全部内容：侧载包为 Debug 构建，在游戏内「设置 → 解锁全部内容（调试）」打开开关，即可体验完整版 4 章海域、无尽模式与全部 4 款阿拾造型；关闭开关即可回到免费用户的锁定状态。该开关只存在于 DEBUG 构建，不会编入 App Store 的 Release 包。
 
 ## 内购（StoreKit 2）
 
