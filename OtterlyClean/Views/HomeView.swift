@@ -40,7 +40,6 @@ struct HomeView: View {
                 .padding(.horizontal, 24)
             }
         }
-        .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showSettings) {
             SettingsView()
         }

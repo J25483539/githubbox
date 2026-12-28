@@ -24,9 +24,10 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                ScreenBackground()
+        ZStack {
+            ScreenBackground()
+            VStack(spacing: 0) {
+                header
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 14) {
                         VStack(spacing: 0) {
@@ -108,36 +109,42 @@ struct SettingsView: View {
                     .padding(.bottom, 24)
                 }
             }
-            .navigationTitle(L10n.t("设置", "Settings"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(L10n.t("完成", "Done")) {
-                        dismiss()
-                    }
-                    .font(.system(size: 16, weight: .heavy, design: .rounded))
-                    .foregroundStyle(Palette.navy)
-                }
+        }
+        .alert(L10n.t("重置进度？", "Reset Progress?"), isPresented: $showResetConfirm) {
+            Button(L10n.t("取消", "Cancel"), role: .cancel) {}
+            Button(L10n.t("重置", "Reset"), role: .destructive) {
+                save.resetProgress()
             }
-            .toolbarBackground(Palette.seaTop, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
-            .alert(L10n.t("重置进度？", "Reset Progress?"), isPresented: $showResetConfirm) {
-                Button(L10n.t("取消", "Cancel"), role: .cancel) {}
-                Button(L10n.t("重置", "Reset"), role: .destructive) {
-                    save.resetProgress()
-                }
-            } message: {
-                Text(L10n.t("星级、金币与图鉴记录都会被清空，且无法恢复。", "Stars, coins and codex records will be erased permanently."))
+        } message: {
+            Text(L10n.t("星级、金币与图鉴记录都会被清空，且无法恢复。", "Stars, coins and codex records will be erased permanently."))
+        }
+        .alert(L10n.t("提示", "Notice"), isPresented: bannerBinding) {
+            Button("OK", role: .cancel) {
+                store.banner = nil
             }
-            .alert(L10n.t("提示", "Notice"), isPresented: bannerBinding) {
-                Button("OK", role: .cancel) {
-                    store.banner = nil
+        } message: {
+            Text(store.banner ?? "")
+        }
+    }
+
+    private var header: some View {
+        ZStack {
+            Text(L10n.t("设置", "Settings"))
+                .font(.system(size: 22, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+            HStack {
+                Spacer()
+                Button(L10n.t("完成", "Done")) {
+                    dismiss()
                 }
-            } message: {
-                Text(store.banner ?? "")
+                .font(.system(size: 16, weight: .heavy, design: .rounded))
+                .foregroundStyle(.white)
+                .padding(.vertical, 8)
             }
         }
+        .frame(height: 44)
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
     }
 
     private func settingLabel(icon: String, title: String) -> some View {

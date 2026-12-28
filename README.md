@@ -1,6 +1,6 @@
 # 拾光海獭 · Otterly Clean
 
-原生 iOS（SwiftUI + SpriteKit，iOS 16+，竖屏 iPhone）海洋清理收纳休闲游戏。零第三方 SDK、零联网请求、中英双语。
+原生 iOS（SwiftUI + SpriteKit，iOS 15+，竖屏 iPhone）海洋清理收纳休闲游戏。零第三方 SDK、零联网请求、中英双语。
 
 ## 目录结构
 
@@ -51,7 +51,7 @@ xcodebuild test -project OtterlyClean.xcodeproj -scheme OtterlyClean \
 1. 打开仓库 Actions 页最近一次成功的运行，下载 `otterlyclean-unsigned-ipa` 并解压出 `otterlyclean-trial-unsigned.ipa`。
 2. Windows 电脑安装 [Sideloadly](https://sideloadly.io/)，并按提示装好 Apple Devices（Microsoft Store）或 iTunes（Apple 官网版）提供 iPhone 驱动；用数据线连接 iPhone，解锁并点“信任此电脑”。
 3. 把 `.ipa` 拖进 Sideloadly，填入自己的 Apple ID（免费账号即可），点 Start，按提示完成密码与双重认证。若提示 Bundle ID 不可用，可在 Sideloadly 高级选项里改成唯一 ID（如 `com.otterlyclean.trial`）。
-4. 首次使用需在 iPhone「设置 → 隐私与安全性 → 开发者模式」打开开发者模式并重启；若提示未受信任的开发者，到「设置 → 通用 → VPN 与设备管理」信任对应证书。
+4. 首次安装后若提示未受信任的开发者，到 iPhone「设置 → 通用 → VPN 与设备管理」信任对应证书即可打开。iOS 16 及以上系统还需在「设置 → 隐私与安全性 → 开发者模式」打开开发者模式并重启；iOS 15 老机型（如 iPhone 6s / 7）没有开发者模式，只需信任证书这一步。
 5. 免费 Apple ID 限制：签名 7 天过期（过期后重新侧载即可）；最多同时安装 3 个自签名 App；不加载 App Store 商品（小铺按钮显示“暂不可用”，不会产生扣费）。
 
 免内购体验全部内容：侧载包为 Debug 构建，在游戏内「设置 → 解锁全部内容（调试）」打开开关，即可体验完整版 4 章海域、无尽模式与全部 4 款阿拾造型；关闭开关即可回到免费用户的锁定状态。该开关只存在于 DEBUG 构建，不会编入 App Store 的 Release 包。

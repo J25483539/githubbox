@@ -83,7 +83,6 @@ struct ShopView: View {
                 }
             }
         }
-        .toolbar(.hidden, for: .navigationBar)
         .alert(L10n.t("提示", "Notice"), isPresented: bannerBinding) {
             Button("OK", role: .cancel) {
                 store.banner = nil

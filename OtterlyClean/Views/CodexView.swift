@@ -50,7 +50,6 @@ struct CodexView: View {
                 }
             }
         }
-        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func creatureCard(_ kind: CreatureKind) -> some View {

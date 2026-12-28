@@ -24,7 +24,6 @@ struct AreaMapView: View {
                 }
             }
         }
-        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func areaCard(_ area: SeaArea) -> some View {

@@ -1,5 +1,6 @@
 import SwiftUI
 import SpriteKit
+import UIKit
 
 struct GameScreenView: View {
     let level: LevelDef
@@ -63,8 +64,6 @@ struct GameScreenView: View {
                 )
             }
         }
-        .toolbar(.hidden, for: .navigationBar)
-        .navigationBarBackButtonHidden(true)
         .onChange(of: session.snapshot.phase) { newPhase in
             handlePhase(newPhase)
         }
@@ -314,6 +313,7 @@ struct ResultOverlay: View {
     @EnvironmentObject private var save: SaveStore
     @EnvironmentObject private var store: StoreManager
     @State private var showUnlock = true
+    @State private var showShareSheet = false
 
     private var area: SeaArea { SeaArea.area(at: level.areaIndex) }
 
@@ -352,7 +352,9 @@ struct ResultOverlay: View {
                     }
                     primaryButton
                     HStack(spacing: 10) {
-                        ShareLink(item: shareText) {
+                        Button {
+                            showShareSheet = true
+                        } label: {
                             Text(L10n.t("分享卡片", "Share"))
                                 .font(.system(size: 15, weight: .heavy, design: .rounded))
                                 .foregroundStyle(Palette.navy)
@@ -377,6 +379,9 @@ struct ResultOverlay: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 24)
             }
+        }
+        .sheet(isPresented: $showShareSheet) {
+            ShareSheet(items: [shareText])
         }
     }
 
@@ -552,6 +557,16 @@ struct ResultOverlay: View {
             .buttonStyle(ChunkyButtonStyle(fill: Palette.lime, foreground: Palette.navy))
         }
     }
+}
+
+private struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
 
 struct EndlessSummary: Equatable {

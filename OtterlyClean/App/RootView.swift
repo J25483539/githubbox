@@ -72,22 +72,30 @@ struct RootView: View {
     }
 
     var body: some View {
-        NavigationStack(path: $router.path) {
+        ZStack {
             HomeView()
-                .navigationDestination(for: GameRoute.self) { route in
-                    switch route {
-                    case .map:
-                        AreaMapView()
-                    case .level(let level):
-                        GameScreenView(level: level)
-                    case .codex:
-                        CodexView()
-                    case .shop:
-                        ShopView()
-                    }
-                }
+            ForEach(router.path.indices, id: \.self) { index in
+                routeView(router.path[index])
+                    .id(router.path[index])
+                    .transition(.asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .trailing)))
+            }
         }
+        .animation(.easeInOut(duration: 0.24), value: router.path)
         .environmentObject(router)
         .tint(Palette.navy)
+    }
+
+    @ViewBuilder
+    private func routeView(_ route: GameRoute) -> some View {
+        switch route {
+        case .map:
+            AreaMapView()
+        case .level(let level):
+            GameScreenView(level: level)
+        case .codex:
+            CodexView()
+        case .shop:
+            ShopView()
+        }
     }
 }
