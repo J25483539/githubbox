@@ -20,15 +20,12 @@ struct ShopView: View {
                 }
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 14) {
-                        if !store.iapAvailable {
-                            Text(L10n.t(
-                                "当前商店地区暂未开放内购，感谢游玩！",
-                                "In-app purchases are not available in your storefront yet. Thanks for playing!"
-                            ))
-                            .font(.system(size: 13, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.92))
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 8)
+                        if !store.iapAvailable || (canSimulatePurchase && store.products.isEmpty) {
+                            Text(storeNotice)
+                                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.white.opacity(0.92))
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 8)
                         }
 
                         looksCard
@@ -224,6 +221,29 @@ struct ShopView: View {
 
     // MARK: - Products
 
+    private var canSimulatePurchase: Bool {
+        #if DEBUG
+        return true
+        #else
+        return false
+        #endif
+    }
+
+    private var storeNotice: String {
+        #if DEBUG
+        if !store.iapAvailable || store.products.isEmpty {
+            return L10n.t(
+                "调试构建：商店暂无可用商品，点下方「模拟购买（调试）」即可体验购买流程与全部内容。",
+                "Debug build: StoreKit products are unavailable — tap “Simulate Purchase (Debug)” to try the shop flow and all content."
+            )
+        }
+        #endif
+        return L10n.t(
+            "当前商店地区暂未开放内购，感谢游玩！",
+            "In-app purchases are not available in your storefront yet. Thanks for playing!"
+        )
+    }
+
     private func productCard(id: String, title: String, subtitle: String, icon: String, owned: Bool) -> some View {
         let product = store.product(id: id)
         return VStack(alignment: .leading, spacing: 10) {
@@ -247,55 +267,81 @@ struct ShopView: View {
                 }
             }
             Button {
-                Task { await buy(product) }
+                Task { await buy(id: id) }
             } label: {
-                if owned {
-                    Text(L10n.t("已拥有", "Owned"))
-                } else if purchasingID == id {
-                    Text(L10n.t("处理中…", "Processing…"))
-                } else if !store.iapAvailable {
-                    Text(L10n.t("当前地区未开放", "Unavailable Here"))
-                } else if let product = product {
-                    Text(L10n.t("购买 \(product.displayPrice)", "Buy \(product.displayPrice)"))
-                } else {
-                    Text(L10n.t("暂不可用", "Unavailable"))
-                }
+                Text(buyButtonTitle(id: id, owned: owned, product: product))
             }
             .buttonStyle(ChunkyButtonStyle(
                 fill: owned ? Palette.creamDeep : Palette.lime,
                 foreground: owned ? Palette.navySoft : Palette.navy,
                 vertical: 11
             ))
-            .disabled(owned || !store.iapAvailable || product == nil || purchasingID != nil)
+            .disabled(isBuyDisabled(owned: owned, product: product))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(padding: 14, corner: 20)
     }
 
+    private func buyButtonTitle(id: String, owned: Bool, product: Product?) -> String {
+        if owned { return L10n.t("已拥有", "Owned") }
+        if purchasingID == id { return L10n.t("处理中…", "Processing…") }
+        #if DEBUG
+        if !store.iapAvailable || product == nil {
+            return L10n.t("模拟购买（调试）", "Simulate Purchase (Debug)")
+        }
+        #endif
+        if !store.iapAvailable { return L10n.t("当前地区未开放", "Unavailable Here") }
+        if let product = product { return L10n.t("购买 \(product.displayPrice)", "Buy \(product.displayPrice)") }
+        return L10n.t("暂不可用", "Unavailable")
+    }
+
+    private func isBuyDisabled(owned: Bool, product: Product?) -> Bool {
+        if owned || purchasingID != nil { return true }
+        if canSimulatePurchase { return false }
+        return !store.iapAvailable || product == nil
+    }
+
     private func tipButton(id: String) -> some View {
         let product = store.product(id: id)
         return Button {
-            Task { await buy(product) }
+            Task { await buy(id: id) }
         } label: {
-            Text(product?.displayPrice ?? "—")
+            Text(tipButtonTitle(product: product))
         }
         .buttonStyle(ChunkyButtonStyle(fill: Palette.lime, foreground: Palette.navy, vertical: 10))
-        .disabled(product == nil || !store.iapAvailable || purchasingID != nil)
+        .disabled(isBuyDisabled(owned: false, product: product))
     }
 
-    private func buy(_ product: Product?) async {
-        guard let product = product, purchasingID == nil else { return }
-        purchasingID = product.id
+    private func tipButtonTitle(product: Product?) -> String {
+        if store.iapAvailable, let product = product { return product.displayPrice }
+        if canSimulatePurchase { return L10n.t("模拟打赏", "Sim Tip") }
+        return product?.displayPrice ?? "—"
+    }
+
+    private func buy(id: String) async {
+        guard purchasingID == nil else { return }
+        #if DEBUG
+        if !store.iapAvailable || store.product(id: id) == nil {
+            handlePurchaseOutcome(store.debugSimulatePurchase(productID: id), id: id)
+            return
+        }
+        #endif
+        guard let product = store.product(id: id) else { return }
+        purchasingID = id
         let outcome = await store.purchase(product)
         purchasingID = nil
+        handlePurchaseOutcome(outcome, id: id)
+    }
+
+    private func handlePurchaseOutcome(_ outcome: PurchaseOutcome, id: String) {
         switch outcome {
         case .success:
-            if product.type == .consumable {
-                store.banner = L10n.t("谢谢你请阿拾喝热可可！", "Thank you for the cocoa!")
-            } else if product.id == StoreProductID.fullUnlock {
+            if id == StoreProductID.fullUnlock {
                 store.banner = L10n.t("已解锁完整版，全部海域、无尽模式与造型都开放啦！", "Full Version unlocked — every area, endless mode and all looks are open!")
-            } else if product.id == StoreProductID.skinBundle {
+            } else if id == StoreProductID.skinBundle {
                 store.banner = L10n.t("外观皮肤包已解锁，快给阿拾换上新造型吧！", "Skin Bundle unlocked — give Otter a new look!")
+            } else {
+                store.banner = L10n.t("谢谢你请阿拾喝热可可！", "Thank you for the cocoa!")
             }
         case .pending:
             store.banner = L10n.t("购买等待确认中。", "Purchase is pending approval.")

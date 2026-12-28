@@ -55,13 +55,20 @@ struct SettingsView: View {
                             .tint(Palette.lime)
                             .padding(.vertical, 12)
                             Text(L10n.t(
-                                "仅调试构建显示：免内购体验完整版 4 章海域、无尽模式与全部阿拾造型。",
-                                "Debug builds only: try all 4 areas, endless mode and every otter look without purchasing."
+                                "仅调试构建显示：开启后免内购体验完整版 4 章海域、无尽模式与全部阿拾造型；也可在外观小铺点「模拟购买（调试）」体验虚拟付费流程。",
+                                "Debug builds only: try all 4 areas, endless mode and every otter look without purchasing. You can also tap “Simulate Purchase (Debug)” in the Boutique to try the shop flow."
                             ))
                             .font(.system(size: 12, weight: .semibold, design: .rounded))
                             .foregroundStyle(Palette.navySoft)
                             .fixedSize(horizontal: false, vertical: true)
-                            .padding(.bottom, 12)
+                            .padding(.bottom, 8)
+                            Button(L10n.t("重置虚拟购买", "Reset Simulated Purchases")) {
+                                store.debugResetSimulatedPurchases()
+                            }
+                            .font(.system(size: 13, weight: .heavy, design: .rounded))
+                            .foregroundStyle(Palette.red)
+                            .padding(.vertical, 4)
+                            .padding(.bottom, 10)
                         }
                         .padding(.horizontal, 16)
                         .background(

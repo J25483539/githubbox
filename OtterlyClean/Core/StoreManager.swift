@@ -54,20 +54,25 @@ final class StoreManager: ObservableObject {
     @Published var debugUnlockAll: Bool = UserDefaults.standard.bool(forKey: "otterlyDebugUnlockAll") {
         didSet { UserDefaults.standard.set(debugUnlockAll, forKey: "otterlyDebugUnlockAll") }
     }
+
+    /// Sideload/QA builds only: locally simulated StoreKit purchases, persisted across launches.
+    @Published private(set) var debugPurchasedIDs: Set<String> = Set(
+        UserDefaults.standard.stringArray(forKey: "otterlyDebugPurchasedIDs") ?? []
+    )
     #endif
 
     private var updatesTask: Task<Void, Never>?
 
     var fullUnlocked: Bool {
         #if DEBUG
-        if debugUnlockAll { return true }
+        if debugUnlockAll || StoreRules.fullUnlocked(purchasedIDs: debugPurchasedIDs) { return true }
         #endif
         return StoreRules.fullUnlocked(purchasedIDs: purchasedIDs)
     }
 
     var skinsUnlocked: Bool {
         #if DEBUG
-        if debugUnlockAll { return true }
+        if debugUnlockAll || StoreRules.skinsUnlocked(purchasedIDs: debugPurchasedIDs) { return true }
         #endif
         return StoreRules.skinsUnlocked(purchasedIDs: purchasedIDs)
     }
@@ -169,4 +174,24 @@ final class StoreManager: ObservableObject {
             banner = L10n.t("恢复购买失败：\(error.localizedDescription)", "Restore failed: \(error.localizedDescription)")
         }
     }
+
+    #if DEBUG
+    /// Pretends StoreKit approved the purchase so the shop flow and entitlements can be tried in sideload builds.
+    func debugSimulatePurchase(productID: String) -> PurchaseOutcome {
+        guard StoreProductID.all.contains(productID) else {
+            return .failed(L10n.t("未知商品。", "Unknown product."))
+        }
+        if StoreRules.isEntitlement(productID) {
+            debugPurchasedIDs.insert(productID)
+            UserDefaults.standard.set(Array(debugPurchasedIDs), forKey: "otterlyDebugPurchasedIDs")
+        }
+        return .success
+    }
+
+    func debugResetSimulatedPurchases() {
+        debugPurchasedIDs.removeAll()
+        UserDefaults.standard.removeObject(forKey: "otterlyDebugPurchasedIDs")
+        debugUnlockAll = false
+    }
+    #endif
 }
